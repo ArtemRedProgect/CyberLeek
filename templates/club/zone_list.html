@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block title %}Каталог зон и ПК — CyberLeek 24/7{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Каталог игровых зон и оборудования</h1>
+    <span class="text-secondary small mono">Найдено зон: {{ page_obj.paginator.count }}</span>
+</div>
+
+<form method="get" class="card p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small text-secondary text-uppercase">Поиск по железу, периферии или играм</label>
+            <input type="text" name="q" value="{{ q }}" class="form-control bg-black text-light border-secondary"
+                   placeholder="Например: RTX 4070, CS2, OLED, G Pro...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small text-secondary text-uppercase">Игровая зона</label>
+            <select name="zone" class="form-select bg-black text-light border-secondary">
+                <option value="">Все зоны</option>
+                {% for z in all_zones %}
+                    <option value="{{ z.id }}" {% if selected_zone_id == z.id %}selected{% endif %}>
+
+                        {{ z.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small text-secondary text-uppercase">Цена до (BYN/ч)</label>
+            <input type="number" step="0.5" min="0" name="max_price" value="{{ max_price }}"
+                   class="form-control bg-black text-light border-secondary" placeholder="15.00">
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-cyber w-100">Найти</button>
+            <a href="{% url 'club:zone_list' %}" class="btn btn-outline-secondary" title="Сбросить">✕</a>
+        </div>
+    </div>
+</form>
+
+<div class="row g-4 mb-4">
+    {% for zone in page_obj %}
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h4 class="card-title mb-0">{{ zone.name }}</h4>
+                        <div class="mono">
+                            {% if zone.avg_rating %}
+                                <span class="badge bg-warning text-dark me-1">★ {{ zone.avg_rating|floatformat:1 }}</span>
+                            {% endif %}
+                            <span class="badge bg-dark border border-secondary">
+                                <span class="dot-lime"></span>Рабочих ПК: {{ zone.active_pc_count }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <p class="text-secondary small">{{ zone.description }}</p>
+
+                    <table class="table table-dark table-sm mono small mb-3" style="--bs-table-bg: transparent;">
+                        <tbody>
+                            <tr>
+                                <td class="text-secondary">Процессор</td>
+                                <td class="text-end">{{ zone.cpu }}</td>
+                            </tr>
+                            <tr>
+                                <td class="text-secondary">Видеокарта</td>
+                                <td class="text-end fw-semibold">{{ zone.gpu }}</td>
+                            </tr>
+                            <tr>
+                                <td class="text-secondary">Память</td>
+                                <td class="text-end">{{ zone.ram }}</td>
+                            </tr>
+                            <tr>
+                                <td class="text-secondary">Монитор</td>
+                                <td class="text-end">{{ zone.monitor }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <p class="small mb-2"><span class="text-secondary">Периферия:</span> {{ zone.peripherals }}</p>
+                    <p class="small mb-3 mono"><span class="text-secondary">Игры:</span> <span class="text-lime">{{ zone.installed_games }}</span></p>
+
+                    <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center mono" style="border-color: #27272A !important;">
+                        <div>
+                            <span class="fw-bold fs-5">{{ zone.price_per_hour }} BYN/ч</span>
+                            <span class="text-secondary small ms-2">ночь: <span class="text-lime">{{ zone.night_price_per_hour }} BYN/ч</span></span>
+                        </div>
+                        <span class="badge bg-dark border border-secondary">Мест: {{ zone.computers.count }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12">
+            <div class="alert alert-dark">По вашему запросу ничего не найдено.</div>
+        </div>
+    {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav>
+    <ul class="pagination justify-content-center mono">
+        {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link bg-dark border-secondary text-light"
+                   href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_zone %}&zone={{ selected_zone }}{% endif %}{% if max_price %}&max_price={{ max_price|urlencode }}{% endif %}">
+                    Назад
+                </a>
+            </li>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+            <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                <a class="page-link {% if page_obj.number == num %}bg-danger border-danger text-white{% else %}bg-dark border-secondary text-light{% endif %}"
+                   href="?page={{ num }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_zone %}&zone={{ selected_zone }}{% endif %}{% if max_price %}&max_price={{ max_price|urlencode }}{% endif %}">
+                    {{ num }}
+                </a>
+            </li>
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link bg-dark border-secondary text-light"
+                   href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_zone %}&zone={{ selected_zone }}{% endif %}{% if max_price %}&max_price={{ max_price|urlencode }}{% endif %}">
+                    Вперед
+                </a>
+            </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

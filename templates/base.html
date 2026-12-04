@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CyberLeek 24/7 — Компьютерный клуб{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #09090B;
+            color: #FAFAFA;
+            font-family: 'Inter', sans-serif;
+        }
+        h1, h2, h3, h4, h5, .brand-title {
+            font-family: 'Oswald', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .card, .btn, .form-control, .form-select, .badge, .alert, .page-link {
+            border-radius: 2px !important;
+        }
+        .navbar {
+            background-color: #121215;
+            border-bottom: 1px solid #27272A;
+        }
+        .card {
+            background-color: #121215;
+            border: 1px solid #27272A;
+        }
+        .btn-cyber {
+            background-color: #E11D48;
+            border-color: #E11D48;
+            color: #FFFFFF;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .btn-cyber:hover {
+            background-color: #EF233C;
+            border-color: #EF233C;
+            color: #FFFFFF;
+        }
+        .text-lime {
+            color: #CCFF00;
+        }
+        .dot-lime {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #CCFF00;
+            margin-right: 6px;
+        }
+
+        .cyber-form {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .cyber-form label {
+            display: block;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #A1A1AA;
+            margin-bottom: 6px;
+        }
+        .cyber-form input[type="text"],
+        .cyber-form input[type="password"],
+        .cyber-form input[type="email"] {
+            width: 100%;
+            height: 44px;
+            background-color: #09090B;
+            border: 1px solid #27272A;
+            color: #FAFAFA;
+            padding: 0 12px;
+        }
+        .cyber-form input:focus {
+            outline: none;
+            border-color: #E11D48;
+        }
+        .help-checklist, .help-checklist ul {
+            list-style: none;
+            padding-left: 0;
+            margin: 6px 0 0 0;
+            font-size: 12px;
+            color: #71717A;
+        }
+        .help-checklist li {
+            margin-bottom: 2px;
+        }
+    </style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+<nav class="navbar navbar-expand-lg sticky-top">
+    <div class="container">
+        <a class="navbar-brand brand-title fs-4 fw-bold text-white" href="{% url 'club:index' %}">
+            CYBER<span style="color: #E11D48;">LEEK</span> 24/7
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item"><a class="nav-link" href="{% url 'club:index' %}">Главная</a></li>
+                <li class="nav-item"><a class="nav-link" href="{% url 'club:zone_list' %}">Зоны и ПК</a></li>
+                <li class="nav-item"><a class="nav-link disabled" href="#">Бронирование</a></li>
+                <li class="nav-item"><a class="nav-link disabled" href="#">Абонементы</a></li>
+                <li class="nav-item"><a class="nav-link disabled" href="#">Новости</a></li>
+            </ul>
+
+            <div class="d-flex align-items-center gap-2">
+                {% if user.is_authenticated %}
+                    <span class="badge border border-secondary bg-dark py-2 px-3 mono">
+                        <span class="dot-lime"></span>{{ user.username }} | <span class="text-lime">{{ user.profile.balance }} BYN</span>
+                    </span>
+                    <a class="btn btn-outline-light btn-sm" href="{% url 'password_change' %}">Пароль</a>
+                    <form method="post" action="{% url 'logout' %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Выйти</button>
+                    </form>
+                {% else %}
+                    <a class="btn btn-outline-light btn-sm" href="{% url 'login' %}">Вход</a>
+                    <a class="btn btn-cyber btn-sm" href="{% url 'club:register' %}">Регистрация</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container my-4 flex-grow-1">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-dark border-danger alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="py-3 mt-auto border-top text-center text-secondary small mono" style="border-color: #27272A !important;">
+    <div class="container">CYBERLEEK 24/7 &copy; 2026 — Круглосуточный компьютерный клуб</div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

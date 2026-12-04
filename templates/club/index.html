@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}CyberLeek 24/7 — Главная{% endblock %}
+
+{% block content %}
+<div class="p-4 p-md-5 mb-5" style="background: linear-gradient(90deg, #09090B 30%, rgba(9, 9, 11, 0.4) 100%), url('https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1400&q=80'); background-size: cover; background-position: center; border: 1px solid #27272A; min-height: 460px; display: flex; align-items: center;">
+    <div class="col-lg-7">
+        <span class="badge bg-dark border border-secondary mono mb-3 py-2 px-3">
+            <span class="dot-lime"></span>АРЕНА ОТКРЫТА 24/7
+        </span>
+        <h1 class="display-4 fw-bold mb-3">
+            CYBER<span style="color: #E11D48;">LEEK</span> — КИБЕРСПОРТИВНАЯ АРЕНА
+        </h1>
+        <p class="fs-5 text-secondary mb-4">
+            Четыре игровые зоны от общего зала до индивидуальных стрим-кабинок на RTX 5090.
+            Онлайн-бронирование мест, абонементы и ночные тарифы.
+        </p>
+        <div class="d-flex gap-3 flex-wrap">
+            <a href="{% url 'club:zone_list' %}" class="btn btn-cyber btn-lg px-4">Выбрать зону</a>
+            {% if not user.is_authenticated %}
+                <a href="{% url 'club:register' %}" class="btn btn-outline-light btn-lg px-4">Регистрация</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-end mb-3">
+    <h2 class="h3 mb-0">Игровые зоны и конфигурации</h2>
+    <a href="{% url 'club:zone_list' %}" class="text-secondary small mono text-decoration-none">Все характеристики &rarr;</a>
+</div>
+
+<div class="row g-4 mb-5">
+    {% for zone in zones %}
+        <div class="col-md-6 col-lg-3">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4 class="card-title mb-0">{{ zone.name }}</h4>
+                        <span class="badge bg-dark border border-secondary mono">
+                            <span class="dot-lime"></span>{{ zone.active_pc_count }} ПК
+                        </span>
+                    </div>
+
+                    <table class="table table-dark table-sm mono small mb-4" style="--bs-table-bg: transparent;">
+                        <tbody>
+                            <tr>
+                                <td class="text-secondary">GPU</td>
+                                <td class="text-end fw-semibold">{{ zone.gpu }}</td>
+                            </tr>
+                            <tr>
+                                <td class="text-secondary">CPU</td>
+                                <td class="text-end">{{ zone.cpu }}</td>
+                            </tr>
+                            <tr>
+                                <td class="text-secondary">RAM</td>
+                                <td class="text-end">{{ zone.ram }}</td>
+                            </tr>
+                            <tr>
+                                <td class="text-secondary">Монитор</td>
+                                <td class="text-end">{{ zone.monitor }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="mt-auto pt-3 border-top" style="border-color: #27272A !important;">
+                        <div class="row g-0 mono">
+                            <div class="col-6 border-end pe-2" style="border-color: #27272A !important;">
+                                <div class="text-secondary" style="font-size: 11px;">ДЕНЬ (07–23)</div>
+                                <div class="fw-bold">{{ zone.price_per_hour }} BYN/ч</div>
+                            </div>
+                            <div class="col-6 ps-3">
+                                <div class="text-secondary" style="font-size: 11px;">НОЧЬ (23–07)</div>
+                                <div class="fw-bold text-lime">{{ zone.night_price_per_hour }} BYN/ч</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12">
+            <div class="alert alert-dark">Игровые зоны пока не добавлены.</div>
+        </div>
+    {% endfor %}
+</div>
+
+<div class="row g-4 align-items-center mb-5 pt-4 border-top" style="border-color: #27272A !important;">
+    <div class="col-lg-6">
+        <div class="mono small mb-2" style="color: #E11D48;">О КЛУБЕ CYBERLEEK</div>
+        <h2 class="display-6 fw-bold mb-3">ЖЕЛЕЗО ТУРНИРНОГО УРОВНЯ БЕЗ КОМПРОМИССОВ</h2>
+        <p class="text-secondary mb-4">
+            Мощные сборки на базе процессоров Intel Core i5–i9 и видеокарт RTX 3070–5090,
+            стабильный низкий пинг, отдельные комнаты для командных тренировок и звукоизолированные кабинки для стримеров.
+        </p>
+
+        <div class="row g-3">
+            <div class="col-4">
+                <div class="card p-3 h-100">
+                    <div class="h3 fw-bold mb-1">24<span style="color: #E11D48;">/</span>7</div>
+                    <div class="small text-secondary mono">Работаем</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card p-3 h-100">
+                    <div class="h3 fw-bold mb-1">360 <span style="color: #E11D48;">ГЦ</span></div>
+                    <div class="small text-secondary mono">Мониторы</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card p-3 h-100">
+                    <div class="h3 fw-bold mb-1">RTX <span style="color: #E11D48;">5090</span></div>
+                    <div class="small text-secondary mono">В стримерских</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="row g-3">
+            <div class="col-7">
+                <img src="https://images.unsplash.com/photo-1598550476439-6847785fcea6?auto=format&fit=crop&w=800&q=80"
+                     class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Зал CyberLeek">
+            </div>
+            <div class="col-5">
+                <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=600&q=80"
+                     class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Буткемп CyberLeek">
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h4 mb-3">Последние новости и акции</h2>
+<div class="row g-3">
+    {% for item in latest_news %}
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="mono small mb-1" style="color: #E11D48;">{{ item.created_at|date:"d.m.Y" }}</div>
+                    <h5 class="card-title">{{ item.title }}</h5>
+                    <p class="card-text text-secondary small">{{ item.content|truncatewords:22 }}</p>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12 text-secondary">Новостей пока нет.</div>
+    {% endfor %}
+</div>
+{% endblock %}
