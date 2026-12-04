@@ -11,8 +11,15 @@
     <style>
         body {
             background-color: #09090B;
+            background-image:
+                radial-gradient(ellipse at 0% 30%, rgba(225, 29, 72, 0.16) 0%, transparent 50%),
+                radial-gradient(ellipse at 100% 70%, rgba(225, 29, 72, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(9, 9, 11, 0.1) 0%, #09090B 80%),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 66 L0 50 L0 16 L28 0 L56 16 L56 50 Z M28 66 L28 100 M0 50 L0 83 L28 100 L56 83 L56 50' fill='none' stroke='%231F171A' stroke-width='1'/%3E%3Cpath d='M28 0 L28 16 M0 16 L28 33 L56 16' fill='none' stroke='%23281216' stroke-width='1'/%3E%3Cpath d='M28 33 L28 66 M0 33 L28 16 L56 33 L56 66 L28 83 L0 66 Z' fill='none' stroke='%23E11D48' stroke-opacity='0.03' stroke-width='1.5'/%3E%3C/svg%3E");
+            background-size: 100% 100%, 100% 100%, 100% 100%, 56px 100px;
             color: #FAFAFA;
             font-family: 'Inter', sans-serif;
+            background-attachment: fixed;
         }
         h1, h2, h3, h4, h5, .brand-title {
             font-family: 'Oswald', sans-serif;
@@ -26,11 +33,12 @@
             border-radius: 2px !important;
         }
         .navbar {
-            background-color: #121215;
+            background-color: rgba(18, 18, 21, 0.95);
             border-bottom: 1px solid #27272A;
+            backdrop-filter: blur(8px);
         }
         .card {
-            background-color: #121215;
+            background-color: rgba(18, 18, 21, 0.92);
             border: 1px solid #27272A;
         }
         .btn-cyber {
@@ -46,13 +54,13 @@
             color: #FFFFFF;
         }
         .text-lime {
-            color: #CCFF00;
+            color: #F59E0B;
         }
         .dot-lime {
             display: inline-block;
             width: 8px;
             height: 8px;
-            background-color: #CCFF00;
+            background-color: #F59E0B;
             margin-right: 6px;
         }
 
