@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}CyberLeek 24/7 — Главная{% endblock %}
 
@@ -35,7 +36,9 @@
             <div class="card h-100">
                 <div class="card-body d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h4 class="card-title mb-0">{{ zone.name }}</h4>
+                        <h4 class="card-title mb-0">
+                            <a href="{% url 'club:zone_detail' zone.pk %}" class="text-white text-decoration-none">{{ zone.name }}</a>
+                        </h4>
                         <span class="badge bg-dark border border-secondary mono">
                             <span class="dot-lime"></span>{{ zone.active_pc_count }} ПК
                         </span>
@@ -119,24 +122,29 @@
         <div class="row g-3">
             <div class="col-7">
                 <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQwTb2ZfYEdkMQzRq5hHCP_GT_mFHATHcjGAh_zAQrmODgOU7gwGu2ckF6q&s=10"
-                     class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Зал CyberLeek">
+                     class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Игровой зал CyberLeek">
             </div>
             <div class="col-5">
                 <img src="https://avatars.mds.yandex.net/get-altay/20928768/2a000001a12035209b7a5ddb6c5c9ce73e77/L_height"
-                     class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Буткемп CyberLeek">
+                     class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Буткемп комната CyberLeek">
             </div>
         </div>
     </div>
 </div>
 
-<h2 class="h4 mb-3">Последние новости и акции</h2>
+<div class="d-flex justify-content-between align-items-end mb-3">
+    <h2 class="h4 mb-0">Последние новости и акции</h2>
+    <a href="{% url 'club:news_list' %}" class="text-secondary small mono text-decoration-none">Все новости &rarr;</a>
+</div>
 <div class="row g-3">
     {% for item in latest_news %}
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body">
                     <div class="mono small mb-1" style="color: #E11D48;">{{ item.created_at|date:"d.m.Y" }}</div>
-                    <h5 class="card-title">{{ item.title }}</h5>
+                    <h5 class="card-title">
+                        <a href="{% url 'club:news_detail' item.pk %}" class="text-white text-decoration-none">{{ item.title }}</a>
+                    </h5>
                     <p class="card-text text-secondary small">{{ item.content|truncatewords:22 }}</p>
                 </div>
             </div>

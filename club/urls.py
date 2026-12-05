@@ -6,5 +6,8 @@ app_name = 'club'
 urlpatterns = [
     path('', views.index, name='index'),
     path('zones/', views.zone_list, name='zone_list'),
+    path('zones/<int:pk>/', views.zone_detail, name='zone_detail'),
+    path('news/', views.news_list, name='news_list'),
+    path('news/<int:pk>/', views.news_detail, name='news_detail'),
     path('register/', views.register, name='register'),
 ]

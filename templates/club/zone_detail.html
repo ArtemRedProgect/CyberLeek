@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ zone.name }} — CyberLeek 24/7{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'club:zone_list' %}" class="text-secondary small mono text-decoration-none">&larr; Назад в каталог зон</a>
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-lg-7">
+        <div class="card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h2 mb-0">Зона «{{ zone.name }}»</h1>
+                {% if avg_rating %}
+                    <span class="badge bg-warning text-dark mono fs-6">★ {{ avg_rating|floatformat:1 }} / 5</span>
+                {% endif %}
+            </div>
+
+            {% if zone.image %}
+                <img src="{{ zone.image.url }}" class="img-fluid mb-3" style="max-height: 300px; object-fit: cover; border: 1px solid #27272A;" alt="{{ zone.name }}">
+            {% endif %}
+
+            <p class="text-secondary mb-4">{{ zone.description }}</p>
+
+            <h5 class="mb-3">Технические характеристики</h5>
+            <table class="table table-dark table-sm mono small mb-4" style="--bs-table-bg: transparent;">
+                <tbody>
+                    <tr>
+                        <td class="text-secondary">Видеокарта</td>
+                        <td class="text-end fw-bold">{{ zone.gpu }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-secondary">Процессор</td>
+                        <td class="text-end">{{ zone.cpu }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-secondary">Оперативная память</td>
+                        <td class="text-end">{{ zone.ram }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-secondary">Монитор</td>
+                        <td class="text-end">{{ zone.monitor }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-secondary">Периферия</td>
+                        <td class="text-end">{{ zone.peripherals }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p class="small mono mb-4">
+                <span class="text-secondary">Установленные игры:</span>
+                <span class="text-lime">{{ zone.installed_games }}</span>
+            </p>
+
+            <div class="mt-auto pt-3 border-top row g-0 mono" style="border-color: #27272A !important;">
+                <div class="col-6 border-end pe-3" style="border-color: #27272A !important;">
+                    <div class="text-secondary small">ДНЕВНОЙ ТАРИФ (07:00–23:00)</div>
+                    <div class="fs-4 fw-bold">{{ zone.price_per_hour }} BYN/ч</div>
+                </div>
+                <div class="col-6 ps-3">
+                    <div class="text-secondary small">НОЧНОЙ ТАРИФ (23:00–07:00)</div>
+                    <div class="fs-4 fw-bold text-lime">{{ zone.night_price_per_hour }} BYN/ч</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card p-4 h-100">
+            <h4 class="mb-3">Компьютеры в зоне ({{ computers.count }})</h4>
+            <div class="d-flex flex-column gap-2 mono small">
+                {% for pc in computers %}
+                    <div class="p-3 bg-black border d-flex justify-content-between align-items-center" style="border-color: #27272A !important;">
+                        <div>
+                            <span class="fw-bold text-white">{{ pc.name }}</span>
+                            {% if pc.room_name %}
+                                <span class="text-secondary ms-2">({{ pc.room_name }})</span>
+                            {% endif %}
+                        </div>
+                        {% if pc.is_active %}
+                            <span class="text-lime"><span class="dot-lime"></span>Готов к игре</span>
+                        {% else %}
+                            <span class="text-danger">На обслуживании</span>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <div class="text-secondary">Компьютеры пока не добавлены.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 pt-4 border-top" style="border-color: #27272A !important;">
+    <div class="col-lg-5">
+        <div class="card p-4">
+            <h4 class="mb-3">Оставить отзыв</h4>
+            {% if user.is_authenticated %}
+                <form method="post" class="cyber-form">
+                    {% csrf_token %}
+                    <div>
+                        <label for="{{ form.rating.id_for_label }}">{{ form.rating.label }}</label>
+                        {{ form.rating }}
+                    </div>
+                    <div>
+                        <label for="{{ form.text.id_for_label }}">{{ form.text.label }}</label>
+                        {{ form.text }}
+                        {% for error in form.text.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <button type="submit" class="btn btn-cyber w-100 py-2">Опубликовать отзыв</button>
+                </form>
+            {% else %}
+                <p class="text-secondary small mb-3">Оставлять отзывы могут только зарегистрированные игроки клуба.</p>
+                <a href="{% url 'login' %}" class="btn btn-cyber w-100">Войти в аккаунт</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <h4 class="mb-3">Отзывы игроков ({{ reviews.count }})</h4>
+        <div class="d-flex flex-column gap-3">
+            {% for review in reviews %}
+                <div class="card p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2 mono small">
+                        <span class="fw-bold text-white">{{ review.user.username }}</span>
+                        <div>
+                            <span class="badge bg-warning text-dark me-2">★ {{ review.rating }}/5</span>
+                            <span class="text-secondary">{{ review.created_at|date:"d.m.Y H:i" }}</span>
+                        </div>
+                    </div>
+                    <p class="mb-0 text-secondary small">{{ review.text }}</p>
+                </div>
+            {% empty %}
+                <div class="card p-4 text-secondary small">
+                    Для этой зоны пока нет отзывов. Станьте первым!
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

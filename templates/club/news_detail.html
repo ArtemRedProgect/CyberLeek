@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ news_item.title }} — CyberLeek 24/7{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="mb-3">
+            <a href="{% url 'club:news_list' %}" class="text-secondary small mono text-decoration-none">&larr; Все новости и акции</a>
+        </div>
+
+        <article class="card p-4 p-md-5">
+            <div class="mono small mb-2" style="color: #E11D48;">
+                Опубликовано: {{ news_item.created_at|date:"d.m.Y в H:i" }}
+            </div>
+            <h1 class="h2 mb-4">{{ news_item.title }}</h1>
+
+            {% if news_item.image %}
+                <img src="{{ news_item.image.url }}" class="img-fluid mb-4" style="max-height: 400px; object-fit: cover; border: 1px solid #27272A;" alt="{{ news_item.title }}">
+            {% endif %}
+
+            <div class="text-light" style="line-height: 1.75; font-size: 1.05rem;">
+                {{ news_item.content|linebreaks }}
+            </div>
+        </article>
+    </div>
+</div>
+{% endblock %}

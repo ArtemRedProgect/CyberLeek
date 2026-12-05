@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+
+{% block title %}Новости и акции — CyberLeek 24/7{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Новости и акции клуба</h1>
+    <span class="text-secondary small mono">Публикаций: {{ page_obj.paginator.count }}</span>
+</div>
+
+<form method="get" class="card p-3 mb-4">
+    <div class="row g-2">
+        <div class="col-md-10">
+            <input type="text" name="q" value="{{ q }}" class="form-control bg-black text-light border-secondary"
+                   placeholder="Поиск по заголовку или тексту новости...">
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-cyber w-100">Найти</button>
+            {% if q %}
+                <a href="{% url 'club:news_list' %}" class="btn btn-outline-secondary" title="Сбросить">✕</a>
+            {% endif %}
+        </div>
+    </div>
+</form>
+
+<div class="row g-4 mb-4">
+    {% for item in page_obj %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                {% if item.image %}
+                    <img src="{{ item.image.url }}" class="card-img-top" style="height: 190px; object-fit: cover;" alt="{{ item.title }}">
+                {% endif %}
+                <div class="card-body d-flex flex-column">
+                    <div class="mono small mb-2" style="color: #E11D48;">{{ item.created_at|date:"d.m.Y" }}</div>
+                    <h4 class="h5 card-title mb-3">{{ item.title }}</h4>
+                    <p class="card-text text-secondary small mb-4">{{ item.content|truncatewords:25 }}</p>
+                    <div class="mt-auto">
+                        <a href="{% url 'club:news_detail' item.pk %}" class="btn btn-outline-light btn-sm w-100 mono">
+                            Читать полностью &rarr;
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12">
+            <div class="alert alert-dark">По вашему запросу новостей не найдено.</div>
+        </div>
+    {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav>
+    <ul class="pagination justify-content-center mono">
+        {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link bg-dark border-secondary text-light"
+                   href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}">
+                    Назад
+                </a>
+            </li>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+            <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                <a class="page-link {% if page_obj.number == num %}bg-danger border-danger text-white{% else %}bg-dark border-secondary text-light{% endif %}"
+                   href="?page={{ num }}{% if q %}&q={{ q|urlencode }}{% endif %}">
+                    {{ num }}
+                </a>
+            </li>
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link bg-dark border-secondary text-light"
+                   href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}">
+                    Вперед
+                </a>
+            </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
