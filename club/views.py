@@ -1,12 +1,15 @@
 from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Q
+from django.db import transaction
+from django.db.models import Avg, Count, F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
-from .forms import RegisterForm, ReviewForm
-from .models import News, Zone
-
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from .forms import BalanceTopUpForm, ProfileUpdateForm, RegisterForm, ReviewForm
+from .models import Booking, News, Profile, Zone
 
 def register(request):
     if request.user.is_authenticated:
@@ -145,3 +148,77 @@ def news_detail(request, pk):
     return render(request, 'club/news_detail.html', {
         'news_item': news_item,
     })
+
+@login_required
+def profile_view(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    topup_form = BalanceTopUpForm()
+    profile_form = ProfileUpdateForm(instance=profile)
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'topup':
+            topup_form = BalanceTopUpForm(request.POST)
+            if topup_form.is_valid():
+                amount = topup_form.cleaned_data['amount']
+                with transaction.atomic():
+                    Profile.objects.filter(pk=profile.pk).update(balance=F('balance') + amount)
+                messages.success(request, f'Баланс успешно пополнен на {amount:.2f} BYN.')
+                return redirect('club:profile')
+
+        elif action == 'update_profile':
+            profile_form = ProfileUpdateForm(request.POST, instance=profile)
+            if profile_form.is_valid():
+                profile_form.save()
+                messages.success(request, 'Контактные данные профиля обновлены.')
+                return redirect('club:profile')
+
+    bookings = (
+        request.user.bookings
+        .select_related('computer', 'computer__zone', 'promo_code', 'subscription__plan')
+        .order_by('-date', '-start_hour')
+    )
+    active_subscriptions = (
+        request.user.subscriptions
+        .select_related('plan', 'plan__zone')
+        .filter(expires_at__gt=timezone.now(), remaining_hours__gt=0)
+        .order_by('expires_at')
+    )
+    total_cashback = bookings.exclude(status='cancelled').aggregate(
+        total=Sum('cashback_earned')
+    )['total'] or Decimal('0.00')
+
+    return render(request, 'club/profile.html', {
+        'profile': profile,
+        'topup_form': topup_form,
+        'profile_form': profile_form,
+        'bookings': bookings,
+        'active_subscriptions': active_subscriptions,
+        'total_cashback': total_cashback,
+    })
+
+@login_required
+@require_POST
+def cancel_booking(request, pk):
+    booking = get_object_or_404(Booking, pk=pk, user=request.user)
+
+    if booking.status != 'active':
+        messages.warning(request, 'Эту бронь уже нельзя отменить.')
+        return redirect('club:profile')
+
+    with transaction.atomic():
+        booking.status = 'cancelled'
+        booking.save(update_fields=['status'])
+
+        if booking.subscription_id:
+            hours_to_return = booking.end_hour - booking.start_hour
+            booking.subscription.remaining_hours = F('remaining_hours') + hours_to_return
+            booking.subscription.save(update_fields=['remaining_hours'])
+        elif booking.total_price > 0:
+            refund_amount = booking.total_price - booking.cashback_earned
+            if refund_amount > 0:
+                Profile.objects.filter(user=request.user).update(balance=F('balance') + refund_amount)
+
+    messages.success(request, f'Бронь #{booking.id} отменена, средства и часы возвращены.')
+    return redirect('club:profile')

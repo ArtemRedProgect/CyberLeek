@@ -1,8 +1,8 @@
+from decimal import Decimal
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from .models import Review
-
+from .models import Profile, Review
 
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True, label='Электронная почта')
@@ -56,3 +56,34 @@ class ReviewForm(forms.ModelForm):
 
     def clean_rating(self):
         return int(self.cleaned_data['rating'])
+
+class BalanceTopUpForm(forms.Form):
+    amount = forms.DecimalField(
+        min_value=Decimal('5.00'),
+        max_value=Decimal('1000.00'),
+        decimal_places=2,
+        label='Сумма пополнения (BYN)',
+        widget=forms.NumberInput(attrs={
+            'class': 'form-control bg-black text-light border-secondary mono',
+            'step': '1.00',
+            'min': '5',
+            'max': '1000',
+            'placeholder': 'Например: 25.00',
+            'id': 'topup-amount-input',
+        })
+    )
+
+class ProfileUpdateForm(forms.ModelForm):
+    phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label='Контактный телефон',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control bg-black text-light border-secondary mono',
+            'placeholder': '+375 (29) 000-00-00',
+        })
+    )
+
+    class Meta:
+        model = Profile
+        fields = ('phone',)

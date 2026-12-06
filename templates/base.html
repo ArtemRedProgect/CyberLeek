@@ -123,10 +123,10 @@
 
             <div class="d-flex align-items-center gap-2">
                 {% if user.is_authenticated %}
-                    <span class="badge border border-secondary bg-dark py-2 px-3 mono">
+                    <a href="{% url 'club:profile' %}" class="badge border border-secondary bg-dark py-2 px-3 mono text-decoration-none text-white">
                         <span class="dot-lime"></span>{{ user.username }} | <span class="text-lime">{{ user.profile.balance }} BYN</span>
-                    </span>
-                    <a class="btn btn-outline-light btn-sm" href="{% url 'password_change' %}">Пароль</a>
+                    </a>
+                    <a class="btn btn-outline-light btn-sm" href="{% url 'club:profile' %}">Кабинет</a>
                     <form method="post" action="{% url 'logout' %}" class="d-inline">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-danger btn-sm">Выйти</button>

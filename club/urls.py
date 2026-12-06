@@ -9,5 +9,7 @@ urlpatterns = [
     path('zones/<int:pk>/', views.zone_detail, name='zone_detail'),
     path('news/', views.news_list, name='news_list'),
     path('news/<int:pk>/', views.news_detail, name='news_detail'),
+    path('profile/', views.profile_view, name='profile'),
+    path('bookings/<int:pk>/cancel/', views.cancel_booking, name='cancel_booking'),
     path('register/', views.register, name='register'),
 ]

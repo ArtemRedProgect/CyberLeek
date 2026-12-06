@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+
+{% block title %}Личный кабинет — CyberLeek 24/7{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <div class="mono small" style="color: #E11D48;">ПРОФИЛЬ ИГРОКА</div>
+        <h1 class="h2 mb-0">{{ user.username }}</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'password_change' %}" class="btn btn-outline-light btn-sm mono">Сменить пароль</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4 mono">
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="text-secondary small">ТЕКУЩИЙ БАЛАНС</div>
+            <div class="fs-3 fw-bold text-lime mt-1">{{ profile.balance }} BYN</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="text-secondary small">ОТЫГРАНО ЧАСОВ</div>
+            <div class="fs-3 fw-bold text-white mt-1">{{ profile.total_hours }} ч</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="text-secondary small">АКТИВНЫХ АБОНЕМЕНТОВ</div>
+            <div class="fs-3 fw-bold text-white mt-1">{{ active_subscriptions.count }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 h-100">
+            <div class="text-secondary small">НАЧИСЛЕНО КЭШБЭКА</div>
+            <div class="fs-3 fw-bold mt-1" style="color: #E11D48;">{{ total_cashback|floatformat:2 }} BYN</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card p-4 mb-4">
+            <h4 class="mb-3">Пополнение баланса</h4>
+            <p class="text-secondary small mb-3">
+                Выберите быстрый номинал или введите произвольную сумму от 5 до 1000 BYN.
+            </p>
+
+            <div class="d-flex gap-2 mb-3 mono">
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill preset-btn" data-amount="10.00">+10</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill preset-btn" data-amount="25.00">+25</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill preset-btn" data-amount="50.00">+50</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill preset-btn" data-amount="100.00">+100</button>
+            </div>
+
+            <form method="post" class="cyber-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="topup">
+                <div>
+                    <label for="{{ topup_form.amount.id_for_label }}">{{ topup_form.amount.label }}</label>
+                    {{ topup_form.amount }}
+                    {% for error in topup_form.amount.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-cyber w-100 py-2">Пополнить счёт</button>
+            </form>
+        </div>
+
+        <div class="card p-4">
+            <h4 class="mb-3">Данные аккаунта</h4>
+            <div class="mono small mb-3">
+                <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                    <span class="text-secondary">Логин</span>
+                    <span class="text-white">{{ user.username }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                    <span class="text-secondary">Email</span>
+                    <span class="text-white">{{ user.email|default:"Не указан" }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-2">
+                    <span class="text-secondary">В клубе с</span>
+                    <span class="text-white">{{ user.date_joined|date:"d.m.Y" }}</span>
+                </div>
+            </div>
+
+            <form method="post" class="cyber-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_profile">
+                <div>
+                    <label for="{{ profile_form.phone.id_for_label }}">{{ profile_form.phone.label }}</label>
+                    {{ profile_form.phone }}
+                    {% for error in profile_form.phone.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-outline-light btn-sm w-100 py-2 mono">Сохранить телефон</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">Активные абонементы</h4>
+            </div>
+
+            {% if active_subscriptions %}
+                <div class="row g-3">
+                    {% for sub in active_subscriptions %}
+                        <div class="col-md-6">
+                            <div class="p-3 bg-black border h-100" style="border-color: #27272A !important;">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <div>
+                                        <div class="fw-bold text-white">{{ sub.plan.name }}</div>
+                                        <div class="text-secondary small mono">Зона: {{ sub.plan.zone.name }}</div>
+                                    </div>
+                                    <span class="badge bg-dark border border-secondary text-lime mono">
+                                        {{ sub.remaining_hours }} / {{ sub.plan.hours }} ч
+                                    </span>
+                                </div>
+
+                                <div class="progress bg-dark mb-2" style="height: 6px; border-radius: 0;">
+                                    <div class="progress-bar" role="progressbar"
+                                         style="width: {% widthratio sub.remaining_hours sub.plan.hours 100 %}%; background-color: #F59E0B;">
+                                    </div>
+                                </div>
+
+                                <div class="text-secondary small mono">
+                                    Действует до: <span class="text-light">{{ sub.expires_at|date:"d.m.Y H:i" }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-secondary small mb-0">
+                    У вас пока нет активных абонементов.
+                </p>
+            {% endif %}
+        </div>
+
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">История бронирований ({{ bookings.count }})</h4>
+            </div>
+
+            {% if bookings %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mono small mb-0" style="--bs-table-bg: transparent;">
+                        <thead>
+                            <tr class="text-secondary border-bottom" style="border-color: #27272A !important;">
+                                <th>Дата и время</th>
+                                <th>Зона / ПК</th>
+                                <th>Оплата</th>
+                                <th>Статус</th>
+                                <th class="text-end">Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for b in bookings %}
+                                <tr>
+                                    <td>
+                                        <div class="text-white fw-bold">{{ b.date|date:"d.m.Y" }}</div>
+                                        <div class="text-secondary">{{ b.start_hour|stringformat:"02d" }}:00 – {{ b.end_hour|stringformat:"02d" }}:00</div>
+                                    </td>
+                                    <td>
+                                        <div class="text-white">{{ b.computer.zone.name }}</div>
+                                        <div class="text-secondary">
+                                            {{ b.computer.name }}{% if b.computer.room_name %} ({{ b.computer.room_name }}){% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if b.subscription %}
+                                            <span class="text-lime">Абонемент</span>
+                                        {% else %}
+                                            <div class="text-white fw-bold">{{ b.total_price }} BYN</div>
+                                            {% if b.cashback_earned > 0 %}
+                                                <div class="text-secondary" style="font-size: 11px;">+{{ b.cashback_earned }} BYN кэшбэк</div>
+                                            {% endif %}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if b.status == 'active' %}
+                                            <span class="badge bg-dark border border-warning text-lime">Активна</span>
+                                        {% elif b.status == 'completed' %}
+                                            <span class="badge bg-dark border border-secondary text-light">Завершена</span>
+                                        {% else %}
+                                            <span class="badge bg-dark border border-danger text-danger">Отменена</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        {% if b.status == 'active' %}
+                                            <form method="post" action="{% url 'club:cancel_booking' b.pk %}" class="d-inline">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-outline-danger btn-sm"
+                                                        onclick="return confirm('Отменить бронь #{{ b.id }}?');">
+                                                    Отменить
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <span class="text-secondary">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-secondary small mb-0">
+                    У вас ещё нет бронирований.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const input = document.getElementById('topup-amount-input');
+            if (input) {
+                input.value = btn.dataset.amount;
+                input.focus();
+            }
+        });
+    });
+</script>
+{% endblock %}
