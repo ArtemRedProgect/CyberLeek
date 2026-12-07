@@ -92,6 +92,10 @@ class ProfileUpdateForm(forms.ModelForm):
 class BookingForm(forms.Form):
     HOUR_CHOICES = [(h, f'{h:02d}:00') for h in range(24)]
     DURATION_CHOICES = [(d, f'{d} ч.') for d in range(1, 13)]
+    PAYMENT_CHOICES = [
+        ('wallet', 'Баланс кошелька'),
+        ('subscription', 'Абонемент'),
+    ]
 
     computer = forms.ModelChoiceField(
         queryset=Computer.objects.filter(is_active=True).select_related('zone').order_by('zone__price_per_hour', 'id'),
@@ -119,10 +123,36 @@ class BookingForm(forms.Form):
         label='Длительность (часов)',
         widget=forms.Select(attrs={'class': 'form-select bg-black text-light border-secondary mono'})
     )
+    payment_method = forms.ChoiceField(
+        choices=PAYMENT_CHOICES,
+        initial='wallet',
+        required=False,
+        label='Способ оплаты',
+    )
+    promo_code = forms.CharField(
+        max_length=30,
+        required=False,
+        label='Промокод на скидку',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control bg-black text-light border-secondary mono',
+            'placeholder': 'Например: CYBER10',
+            'id': 'promoCodeInput',
+        })
+    )
+    subscription_id = forms.IntegerField(
+        required=False,
+        label='Активный абонемент',
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['date'].widget.attrs['min'] = timezone.localdate().isoformat()
+
+    def clean_payment_method(self):
+        return self.cleaned_data.get('payment_method') or 'wallet'
+
+    def clean_promo_code(self):
+        return (self.cleaned_data.get('promo_code') or '').strip().upper()
 
     def clean(self):
         cleaned_data = super().clean()
@@ -130,6 +160,7 @@ class BookingForm(forms.Form):
         booking_date = cleaned_data.get('date')
         start_hour = cleaned_data.get('start_hour')
         duration = cleaned_data.get('duration')
+        payment_method = cleaned_data.get('payment_method') or 'wallet'
 
         if computer is None or booking_date is None or start_hour is None or duration is None:
             return cleaned_data
@@ -155,6 +186,11 @@ class BookingForm(forms.Form):
 
         if not computer.is_active:
             raise forms.ValidationError('Выбранный компьютер сейчас находится на техническом обслуживании.')
+
+        if payment_method == 'subscription':
+            cleaned_data['promo_code'] = ''
+            if not cleaned_data.get('subscription_id'):
+                raise forms.ValidationError('Выберите активный абонемент для оплаты.')
 
         conflicts = Booking.objects.filter(
             computer=computer,

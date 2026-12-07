@@ -1,6 +1,11 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Онлайн-бронирование ПК — CyberLeek 24/7{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/hall_map.css' %}">
+{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -27,18 +32,8 @@
                 </div>
             {% endif %}
 
-            <form method="post" class="cyber-form">
-                {% csrf_token %}
-
-                <div>
-                    <label for="{{ form.computer.id_for_label }}">{{ form.computer.label }}</label>
-                    {{ form.computer }}
-                    {% for error in form.computer.errors %}
-                        <div class="text-danger small mt-1">{{ error }}</div>
-                    {% endfor %}
-                </div>
-
-                <div class="row g-3">
+            <form method="get" id="slotFilterForm" class="cyber-form mb-4 pb-3 border-bottom" style="border-color: #27272A !important;">
+                <div class="row g-3 align-items-end">
                     <div class="col-md-4">
                         <label for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
                         {{ form.date }}
@@ -46,30 +41,188 @@
                             <div class="text-danger small mt-1">{{ error }}</div>
                         {% endfor %}
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="{{ form.start_hour.id_for_label }}">{{ form.start_hour.label }}</label>
                         {{ form.start_hour }}
                         {% for error in form.start_hour.errors %}
                             <div class="text-danger small mt-1">{{ error }}</div>
                         {% endfor %}
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label for="{{ form.duration.id_for_label }}">{{ form.duration.label }}</label>
                         {{ form.duration }}
                         {% for error in form.duration.errors %}
                             <div class="text-danger small mt-1">{{ error }}</div>
                         {% endfor %}
                     </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-outline-light mono small py-2" style="border-radius: 2px; border-color: #27272A;">
+                            Слот
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <form method="post" class="cyber-form" id="bookingPostForm">
+                {% csrf_token %}
+                <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+                <input type="hidden" name="start_hour" id="postStartHour" value="{{ selected_start_hour }}">
+                <input type="hidden" name="duration" id="postDuration" value="{{ selected_duration }}">
+
+                <div class="mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <label class="mb-0">
+                            Карта зала на <span class="text-white">{{ selected_date|date:"d.m.Y" }}</span>
+                            (<span class="text-lime">{{ selected_start_hour|stringformat:"02d" }}:00–{{ selected_end_hour|stringformat:"02d" }}:00</span>)
+                        </label>
+                        <div class="hall-legend mono">
+                            <span class="hall-legend-item"><span class="legend-dot legend-dot--free"></span> Свободен</span>
+                            <span class="hall-legend-item"><span class="legend-dot legend-dot--selected"></span> Выбран</span>
+                            <span class="hall-legend-item"><span class="legend-dot legend-dot--busy"></span> Занят</span>
+                        </div>
+                    </div>
+
+                    {% for error in form.computer.errors %}
+                        <div class="text-danger small mb-2">{{ error }}</div>
+                    {% endfor %}
+
+                    <div class="d-flex flex-column gap-3">
+                        {% for z in zones %}
+                            <div class="p-3 bg-black border" style="border-color: #27272A !important; border-radius: 2px;">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2 pb-2 border-bottom" style="border-color: #27272A !important;">
+                                    <div>
+                                        <span class="text-white fw-bold">{{ z.name }}</span>
+                                        <span class="text-secondary mono small ms-2">{{ z.gpu }} · {{ z.monitor }}</span>
+                                    </div>
+                                    <div class="mono small">
+                                        <span class="text-light">{{ z.price_per_hour }}</span> /
+                                        <span class="text-lime">{{ z.night_price_per_hour }} BYN/ч</span>
+                                    </div>
+                                </div>
+
+                                <div class="pc-grid">
+                                    {% for pc in z.computers.all %}
+                                        <div class="pc-radio-wrapper">
+                                            <input
+                                                type="radio"
+                                                class="pc-radio-input"
+                                                name="computer"
+                                                id="pc_{{ pc.id }}"
+                                                value="{{ pc.id }}"
+                                                data-zone-id="{{ z.id }}"
+                                                data-zone-name="{{ z.name }}"
+                                                data-pc-name="{{ pc.name }}"
+                                                data-day-price="{{ z.price_per_hour }}"
+                                                data-night-price="{{ z.night_price_per_hour }}"
+                                                {% if not pc.is_active or pc.id in busy_pc_ids %}disabled{% endif %}
+                                                {% if selected_pc_id == pc.id and pc.is_active and pc.id not in busy_pc_ids %}checked{% endif %}
+                                                required
+                                            >
+                                            <label class="pc-tile mono" for="pc_{{ pc.id }}">
+                                                <span class="pc-tile__name">{{ pc.name }}</span>
+                                                <span class="pc-tile__status">
+                                                    {% if not pc.is_active %}
+                                                        ТО
+                                                    {% elif pc.id in busy_pc_ids %}
+                                                        Занят
+                                                    {% else %}
+                                                        Свободен
+                                                    {% endif %}
+                                                </span>
+                                            </label>
+                                        </div>
+                                    {% empty %}
+                                        <div class="text-secondary mono small">В зоне нет ПК</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
                 </div>
 
-                <div class="p-3 bg-black border mono small text-secondary" style="border-color: #27272A !important;">
-                    <div class="text-white fw-bold mb-1">Правила расчёта и оплаты:</div>
+                <div class="p-3 bg-black border mono small mb-3" style="border-color: #27272A !important; border-radius: 2px;">
+                    <div class="text-white fw-bold mb-2">Способ оплаты:</div>
+                    <div class="d-flex flex-wrap gap-4 mb-3">
+                        <div class="form-check">
+                            <input
+                                class="form-check-input"
+                                type="radio"
+                                name="payment_method"
+                                id="payWallet"
+                                value="wallet"
+                                {% if payment_method != 'subscription' %}checked{% endif %}
+                            >
+                            <label class="form-check-label text-light" for="payWallet">
+                                Баланс кошелька ({{ profile.balance }} BYN)
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input
+                                class="form-check-input"
+                                type="radio"
+                                name="payment_method"
+                                id="paySubscription"
+                                value="subscription"
+                                {% if payment_method == 'subscription' %}checked{% endif %}
+                                {% if not active_subscriptions %}disabled{% endif %}
+                            >
+                            <label class="form-check-label text-light" for="paySubscription">
+                                Абонемент {% if not active_subscriptions %}<span class="text-secondary">(нет активных)</span>{% endif %}
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="walletFields">
+                        <label for="promoCodeInput" class="text-secondary mb-1">Промокод на скидку (если есть)</label>
+                        <input
+                            type="text"
+                            id="promoCodeInput"
+                            name="promo_code"
+                            value="{{ promo_code_input }}"
+                            placeholder="Например: CYBER10"
+                            class="form-control"
+                        >
+                    </div>
+
+                    <div id="subscriptionFields" style="display: none;">
+                        <label for="subscriptionSelect" class="text-secondary mb-1">Активный абонемент</label>
+                        <select id="subscriptionSelect" name="subscription_id" class="form-select">
+                            {% for sub in active_subscriptions %}
+                                <option
+                                    value="{{ sub.id }}"
+                                    data-zone-id="{{ sub.plan.zone_id }}"
+                                    data-hours="{{ sub.remaining_hours }}"
+                                    {% if sub.id == selected_subscription_id %}selected{% endif %}
+                                >
+                                    {{ sub.plan.name }} — {{ sub.plan.zone.name }} (осталось {{ sub.remaining_hours }} ч.)
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <div id="subZoneWarning" class="text-danger mt-1" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <!-- Расчёт и правила -->
+                <div class="p-3 bg-black border mono small text-secondary mb-3" style="border-color: #27272A !important; border-radius: 2px;">
+                    <div class="d-flex justify-content-between align-items-center text-white mb-1">
+                        <span>Выбранное место:</span>
+                        <span id="summaryPc" class="fw-bold">не выбрано</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center text-white mb-1">
+                        <span>Предварительный итог:</span>
+                        <span id="summaryPrice" class="text-lime fw-bold fs-6">0.00 BYN</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom" id="summaryCashbackRow" style="border-color: #27272A !important;">
+                        <span>Кэшбэк (5% после оплаты):</span>
+                        <span id="summaryCashback" class="text-lime">+0.00 BYN</span>
+                    </div>
                     <div>• Дневной тариф действует с <span class="text-light">07:00 до 23:00</span>, ночной — с <span class="text-lime">23:00 до 07:00</span>.</div>
                     <div>• При переходе границы 23:00 каждый час считается по своему тарифу автоматически.</div>
-                    <div>• После подтверждения <span class="text-lime">5% от суммы</span> возвращаются кэшбэком на ваш баланс.</div>
                 </div>
 
-                <button type="submit" class="btn btn-cyber w-100 py-2 fs-6">Подтвердить и оплатить с баланса</button>
+                <button type="submit" id="submitBookingBtn" class="btn btn-cyber w-100 py-2 fs-6">
+                    Подтвердить и оплатить с баланса
+                </button>
             </form>
         </div>
     </div>
@@ -124,4 +277,96 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Автообновление карты при изменении даты, часа начала или длительности
+    const slotForm = document.getElementById('slotFilterForm');
+    if (slotForm) {
+        slotForm.querySelectorAll('input, select').forEach(function (el) {
+            el.addEventListener('change', function () {
+                slotForm.submit();
+            });
+        });
+    }
+
+    const startHour = parseInt(document.getElementById('postStartHour').value, 10);
+    const duration = parseInt(document.getElementById('postDuration').value, 10);
+    const pcRadios = document.querySelectorAll('.pc-radio-input');
+    const payWallet = document.getElementById('payWallet');
+    const paySub = document.getElementById('paySubscription');
+    const walletFields = document.getElementById('walletFields');
+    const subscriptionFields = document.getElementById('subscriptionFields');
+    const subSelect = document.getElementById('subscriptionSelect');
+    const subZoneWarning = document.getElementById('subZoneWarning');
+    const submitBtn = document.getElementById('submitBookingBtn');
+
+    const summaryPc = document.getElementById('summaryPc');
+    const summaryPrice = document.getElementById('summaryPrice');
+    const summaryCashback = document.getElementById('summaryCashback');
+    const summaryCashbackRow = document.getElementById('summaryCashbackRow');
+
+    function calcCost(dayPrice, nightPrice) {
+        let total = 0;
+        for (let offset = 0; offset < duration; offset++) {
+            const h = (startHour + offset) % 24;
+            total += (h >= 23 || h < 7) ? nightPrice : dayPrice;
+        }
+        return total;
+    }
+
+    function updateSummary() {
+        const selectedPc = document.querySelector('.pc-radio-input:checked');
+        const isSub = paySub && paySub.checked;
+
+        walletFields.style.display = isSub ? 'none' : 'block';
+        subscriptionFields.style.display = isSub ? 'block' : 'none';
+        summaryCashbackRow.style.display = isSub ? 'none' : 'flex';
+        submitBtn.textContent = isSub
+            ? 'Подтвердить и списать часы абонемента'
+            : 'Подтвердить и оплатить с баланса';
+
+        if (!selectedPc) {
+            summaryPc.textContent = 'не выбрано';
+            summaryPrice.textContent = isSub ? `${duration} ч.` : '0.00 BYN';
+            summaryCashback.textContent = '+0.00 BYN';
+            return;
+        }
+
+        summaryPc.textContent = `${selectedPc.dataset.zoneName} · ${selectedPc.dataset.pcName}`;
+
+        if (isSub) {
+            summaryPrice.textContent = `${duration} ч. с абонемента`;
+            if (subSelect && subSelect.options.length > 0) {
+                const opt = subSelect.options[subSelect.selectedIndex];
+                const subZoneId = opt.dataset.zoneId;
+                const remHours = parseInt(opt.dataset.hours, 10);
+                if (subZoneId !== selectedPc.dataset.zoneId) {
+                    subZoneWarning.textContent = 'Зона абонемента не совпадает с выбранным ПК.';
+                    subZoneWarning.style.display = 'block';
+                } else if (remHours < duration) {
+                    subZoneWarning.textContent = `Недостаточно часов на абонементе (осталось ${remHours} ч.).`;
+                    subZoneWarning.style.display = 'block';
+                } else {
+                    subZoneWarning.style.display = 'none';
+                }
+            }
+        } else {
+            const dayPrice = parseFloat(selectedPc.dataset.dayPrice.replace(',', '.'));
+            const nightPrice = parseFloat(selectedPc.dataset.nightPrice.replace(',', '.'));
+            const total = calcCost(dayPrice, nightPrice);
+            const cashback = total * 0.05;
+            summaryPrice.textContent = `${total.toFixed(2)} BYN`;
+            summaryCashback.textContent = `+${cashback.toFixed(2)} BYN`;
+        }
+    }
+
+    pcRadios.forEach(r => r.addEventListener('change', updateSummary));
+    if (payWallet) payWallet.addEventListener('change', updateSummary);
+    if (paySub) paySub.addEventListener('change', updateSummary);
+    if (subSelect) subSelect.addEventListener('change', updateSummary);
+
+    updateSummary();
+});
+</script>
 {% endblock %}
