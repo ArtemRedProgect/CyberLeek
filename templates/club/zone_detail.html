@@ -69,7 +69,11 @@
 
     <div class="col-lg-5">
         <div class="card p-4 h-100">
-            <h4 class="mb-3">Компьютеры в зоне ({{ computers.count }})</h4>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="mb-0">Компьютеры в зоне ({{ computers.count }})</h4>
+                <a href="{% url 'club:booking_create' %}?zone={{ zone.pk }}" class="btn btn-cyber btn-sm">Забронировать ПК</a>
+            </div>
+
             <div class="d-flex flex-column gap-2 mono small">
                 {% for pc in computers %}
                     <div class="p-3 bg-black border d-flex justify-content-between align-items-center" style="border-color: #27272A !important;">

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth import login
@@ -8,8 +9,18 @@ from django.db.models import Avg, Count, F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
-from .forms import BalanceTopUpForm, ProfileUpdateForm, RegisterForm, ReviewForm
-from .models import Booking, News, Profile, Zone
+from .forms import BalanceTopUpForm, BookingForm, ProfileUpdateForm, RegisterForm, ReviewForm
+from .models import Booking, Computer, News, Profile, Zone
+
+
+def calculate_booking_cost(zone, start_hour, end_hour):
+    total = Decimal('0.00')
+    for hour in range(start_hour, end_hour):
+        if hour >= 23 or hour < 7:
+            total += zone.night_price_per_hour
+        else:
+            total += zone.price_per_hour
+    return total.quantize(Decimal('0.01'))
 
 def register(request):
     if request.user.is_authenticated:
@@ -150,6 +161,101 @@ def news_detail(request, pk):
     })
 
 @login_required
+def booking_create(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    now = timezone.localtime()
+
+    if request.method == 'POST':
+        form = BookingForm(request.POST)
+        if form.is_valid():
+            computer = form.cleaned_data['computer']
+            booking_date = form.cleaned_data['date']
+            start_hour = form.cleaned_data['start_hour']
+            end_hour = form.cleaned_data['end_hour']
+            duration = form.cleaned_data['duration']
+
+            total_price = calculate_booking_cost(computer.zone, start_hour, end_hour)
+            cashback = (total_price * Decimal('0.05')).quantize(Decimal('0.01'))
+
+            with transaction.atomic():
+                locked_profile = Profile.objects.select_for_update().get(pk=profile.pk)
+
+                has_conflict = Booking.objects.filter(
+                    computer=computer,
+                    date=booking_date,
+                    status='active',
+                    start_hour__lt=end_hour,
+                    end_hour__gt=start_hour,
+                ).exists()
+
+                if has_conflict:
+                    form.add_error(None, 'Пока вы оформляли заявку, этот слот уже заняли. Выберите другое время.')
+                elif locked_profile.balance < total_price:
+                    shortage = (total_price - locked_profile.balance).quantize(Decimal('0.01'))
+                    form.add_error(
+                        None,
+                        f'Недостаточно средств на балансе. Стоимость сессии — {total_price} BYN, '
+                        f'не хватает {shortage} BYN.'
+                    )
+                else:
+                    locked_profile.balance = locked_profile.balance - total_price + cashback
+                    locked_profile.total_hours += duration
+                    locked_profile.save(update_fields=['balance', 'total_hours'])
+
+                    booking = Booking.objects.create(
+                        user=request.user,
+                        computer=computer,
+                        date=booking_date,
+                        start_hour=start_hour,
+                        end_hour=end_hour,
+                        total_price=total_price,
+                        cashback_earned=cashback,
+                        status='active',
+                    )
+                    messages.success(
+                        request,
+                        f'Бронь #{booking.id} подтверждена! {computer} на {booking_date.strftime("%d.%m.%Y")} '
+                        f'({start_hour:02d}:00–{end_hour:02d}:00). Списано {total_price} BYN, кэшбэк +{cashback} BYN.'
+                    )
+                    return redirect('club:profile')
+    else:
+        if now.hour >= 23:
+            default_date = now.date() + timedelta(days=1)
+            default_hour = 12
+        else:
+            default_date = now.date()
+            default_hour = now.hour + 1
+
+        initial_data = {
+            'date': default_date,
+            'start_hour': default_hour,
+            'duration': 2,
+        }
+
+        zone_param = request.GET.get('zone', '').strip()
+        if zone_param.isdigit():
+            first_pc = Computer.objects.filter(zone_id=int(zone_param), is_active=True).first()
+            if first_pc:
+                initial_data['computer'] = first_pc
+
+        form = BookingForm(initial=initial_data)
+
+    zones = Zone.objects.order_by('price_per_hour')
+    upcoming_bookings = (
+        Booking.objects
+        .filter(date__gte=now.date(), status='active')
+        .select_related('computer', 'computer__zone')
+        .order_by('date', 'start_hour')[:12]
+    )
+
+    return render(request, 'club/booking_form.html', {
+        'form': form,
+        'profile': profile,
+        'zones': zones,
+        'upcoming_bookings': upcoming_bookings,
+    })
+
+@login_required
 def profile_view(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)
     topup_form = BalanceTopUpForm()
@@ -206,19 +312,21 @@ def cancel_booking(request, pk):
     if booking.status != 'active':
         messages.warning(request, 'Эту бронь уже нельзя отменить.')
         return redirect('club:profile')
-
+    hours_to_return = booking.end_hour - booking.start_hour
     with transaction.atomic():
         booking.status = 'cancelled'
         booking.save(update_fields=['status'])
-
+        locked_profile = Profile.objects.select_for_update().get(user=request.user)
         if booking.subscription_id:
-            hours_to_return = booking.end_hour - booking.start_hour
             booking.subscription.remaining_hours = F('remaining_hours') + hours_to_return
             booking.subscription.save(update_fields=['remaining_hours'])
         elif booking.total_price > 0:
             refund_amount = booking.total_price - booking.cashback_earned
             if refund_amount > 0:
-                Profile.objects.filter(user=request.user).update(balance=F('balance') + refund_amount)
+                locked_profile.balance += refund_amount
+
+        locked_profile.total_hours = max(0, locked_profile.total_hours - hours_to_return)
+        locked_profile.save(update_fields=['balance', 'total_hours'])
 
     messages.success(request, f'Бронь #{booking.id} отменена, средства и часы возвращены.')
     return redirect('club:profile')

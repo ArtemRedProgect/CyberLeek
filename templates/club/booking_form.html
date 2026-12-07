@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+
+{% block title %}Онлайн-бронирование ПК — CyberLeek 24/7{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <div class="mono small" style="color: #E11D48;">РЕЗЕРВ ИГРОВОГО МЕСТА</div>
+        <h1 class="h2 mb-0">Онлайн-бронирование ПК</h1>
+    </div>
+    <div class="card px-3 py-2 mono small">
+        Ваш баланс: <span class="text-lime fw-bold">{{ profile.balance }} BYN</span>
+        <a href="{% url 'club:profile' %}" class="ms-2 text-white text-decoration-underline">+ Пополнить</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card p-4">
+            <h4 class="mb-3">Параметры игровой сессии</h4>
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-dark border-danger mono small mb-3">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" class="cyber-form">
+                {% csrf_token %}
+
+                <div>
+                    <label for="{{ form.computer.id_for_label }}">{{ form.computer.label }}</label>
+                    {{ form.computer }}
+                    {% for error in form.computer.errors %}
+                        <div class="text-danger small mt-1">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                        {{ form.date }}
+                        {% for error in form.date.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-4">
+                        <label for="{{ form.start_hour.id_for_label }}">{{ form.start_hour.label }}</label>
+                        {{ form.start_hour }}
+                        {% for error in form.start_hour.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-4">
+                        <label for="{{ form.duration.id_for_label }}">{{ form.duration.label }}</label>
+                        {{ form.duration }}
+                        {% for error in form.duration.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="p-3 bg-black border mono small text-secondary" style="border-color: #27272A !important;">
+                    <div class="text-white fw-bold mb-1">Правила расчёта и оплаты:</div>
+                    <div>• Дневной тариф действует с <span class="text-light">07:00 до 23:00</span>, ночной — с <span class="text-lime">23:00 до 07:00</span>.</div>
+                    <div>• При переходе границы 23:00 каждый час считается по своему тарифу автоматически.</div>
+                    <div>• После подтверждения <span class="text-lime">5% от суммы</span> возвращаются кэшбэком на ваш баланс.</div>
+                </div>
+
+                <button type="submit" class="btn btn-cyber w-100 py-2 fs-6">Подтвердить и оплатить с баланса</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card p-4 mb-4">
+            <h4 class="mb-3">Тарифная сетка залов</h4>
+            <table class="table table-dark table-sm mono small mb-0" style="--bs-table-bg: transparent;">
+                <thead>
+                    <tr class="text-secondary border-bottom" style="border-color: #27272A !important;">
+                        <th>Зона</th>
+                        <th class="text-end">День (07–23)</th>
+                        <th class="text-end">Ночь (23–07)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for z in zones %}
+                        <tr>
+                            <td class="text-white fw-bold">{{ z.name }}</td>
+                            <td class="text-end">{{ z.price_per_hour }} BYN/ч</td>
+                            <td class="text-end text-lime">{{ z.night_price_per_hour }} BYN/ч</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card p-4">
+            <h4 class="mb-3">Ближайшие занятые слоты</h4>
+            {% if upcoming_bookings %}
+                <div class="d-flex flex-column gap-2 mono small">
+                    {% for b in upcoming_bookings %}
+                        <div class="p-2 bg-black border d-flex justify-content-between align-items-center" style="border-color: #27272A !important;">
+                            <div>
+                                <span class="text-white fw-bold">{{ b.computer.zone.name }}</span>
+                                <span class="text-secondary">· {{ b.computer.name }}</span>
+                            </div>
+                            <div class="text-end">
+                                <span class="text-light">{{ b.date|date:"d.m" }}</span>
+                                <span class="badge bg-dark border border-secondary text-lime ms-1">
+                                    {{ b.start_hour|stringformat:"02d" }}:00–{{ b.end_hour|stringformat:"02d" }}:00
+                                </span>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-secondary small mb-0">
+                    Все исправные компьютеры сейчас свободны — можно занять любое удобное время.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
