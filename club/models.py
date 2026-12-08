@@ -16,6 +16,56 @@ class Profile(models.Model):
     def __str__(self):
         return f'Профиль {self.user.username} ({self.balance} BYN)'
 
+    @property
+    def rank_name(self):
+        if self.total_hours >= 100:
+            return 'Киберспортсмен'
+        if self.total_hours >= 50:
+            return 'Профи'
+        if self.total_hours >= 20:
+            return 'Игрок'
+        return 'Новичок'
+
+    @property
+    def cashback_percent(self):
+        if self.total_hours >= 100:
+            return 15
+        if self.total_hours >= 50:
+            return 10
+        if self.total_hours >= 20:
+            return 7
+        return 5
+
+    @property
+    def next_rank_name(self):
+        if self.total_hours >= 100:
+            return None
+        if self.total_hours >= 50:
+            return 'Киберспортсмен'
+        if self.total_hours >= 20:
+            return 'Профи'
+        return 'Игрок'
+
+    @property
+    def hours_to_next_rank(self):
+        if self.total_hours >= 100:
+            return 0
+        if self.total_hours >= 50:
+            return 100 - self.total_hours
+        if self.total_hours >= 20:
+            return 50 - self.total_hours
+        return 20 - self.total_hours
+
+    @property
+    def rank_progress_percent(self):
+        if self.total_hours >= 100:
+            return 100
+        if self.total_hours >= 50:
+            return int((self.total_hours - 50) / 50 * 100)
+        if self.total_hours >= 20:
+            return int((self.total_hours - 20) / 30 * 100)
+        return int(self.total_hours / 20 * 100)
+
 
 class Zone(models.Model):
     name = models.CharField(max_length=100, verbose_name='Название зоны')

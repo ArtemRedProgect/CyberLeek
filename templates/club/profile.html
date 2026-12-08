@@ -13,7 +13,7 @@
     </div>
 </div>
 
-<div class="row g-3 mb-4 mono">
+<div class="row g-3 mb-3 mono">
     <div class="col-6 col-lg-3">
         <div class="card p-3 h-100">
             <div class="text-secondary small">ТЕКУЩИЙ БАЛАНС</div>
@@ -36,6 +36,32 @@
         <div class="card p-3 h-100">
             <div class="text-secondary small">НАЧИСЛЕНО КЭШБЭКА</div>
             <div class="fs-3 fw-bold mt-1" style="color: #E11D48;">{{ total_cashback|floatformat:2 }} BYN</div>
+        </div>
+    </div>
+</div>
+
+<div class="card p-3 mb-4 mono">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+            <span class="text-secondary small">ТЕКУЩИЙ РАНГ:</span>
+            <span class="text-white fw-bold ms-1">{{ profile.rank_name }}</span>
+            <span class="badge bg-dark border border-secondary text-lime ms-2">
+                Кэшбэк {{ profile.cashback_percent }}%
+            </span>
+        </div>
+        <div class="small text-secondary">
+            {% if profile.next_rank_name %}
+                До ранга <span class="text-white">«{{ profile.next_rank_name }}»</span>:
+                <span class="text-lime fw-bold">{{ profile.hours_to_next_rank }} ч.</span>
+            {% else %}
+                <span class="text-lime">Максимальный ранг достигнут</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="progress bg-dark" style="height: 8px; border-radius: 0;">
+        <div class="progress-bar" role="progressbar"
+             style="width: {{ profile.rank_progress_percent }}%; background-color: #E11D48;"
+             aria-valuenow="{{ profile.rank_progress_percent }}" aria-valuemin="0" aria-valuemax="100">
         </div>
     </div>
 </div>
@@ -105,6 +131,7 @@
         <div class="card p-4 mb-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h4 class="mb-0">Активные абонементы</h4>
+                <a href="{% url 'club:subscription_list' %}" class="btn btn-outline-light btn-sm mono">Каталог пакетов</a>
             </div>
 
             {% if active_subscriptions %}
@@ -136,18 +163,22 @@
                     {% endfor %}
                 </div>
             {% else %}
-                <p class="text-secondary small mb-0">
-                    У вас пока нет активных абонементов.
-                </p>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <p class="text-secondary small mb-0">
+                        У вас пока нет активных абонементов.
+                    </p>
+                    <a href="{% url 'club:subscription_list' %}" class="btn btn-cyber btn-sm mono">Выбрать абонемент</a>
+                </div>
             {% endif %}
         </div>
 
         <div class="card p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h4 class="mb-0">История бронирований ({{ bookings.count }})</h4>
+                <h4 class="mb-0">История бронирований ({{ bookings_count }})</h4>
+                <a href="{% url 'club:booking_create' %}" class="btn btn-outline-light btn-sm mono">+ Новая бронь</a>
             </div>
 
-            {% if bookings %}
+            {% if page_obj.object_list %}
                 <div class="table-responsive">
                     <table class="table table-dark table-hover align-middle mono small mb-0" style="--bs-table-bg: transparent;">
                         <thead>
@@ -156,11 +187,11 @@
                                 <th>Зона / ПК</th>
                                 <th>Оплата</th>
                                 <th>Статус</th>
-                                <th class="text-end">Действие</th>
+                                <th class="text-end">Действия</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for b in bookings %}
+                            {% for b in page_obj %}
                                 <tr>
                                     <td>
                                         <div class="text-white fw-bold">{{ b.date|date:"d.m.Y" }}</div>
@@ -175,8 +206,12 @@
                                     <td>
                                         {% if b.subscription %}
                                             <span class="text-lime">Абонемент</span>
+                                            <div class="text-secondary" style="font-size: 11px;">{{ b.subscription.plan.name }}</div>
                                         {% else %}
                                             <div class="text-white fw-bold">{{ b.total_price }} BYN</div>
+                                            {% if b.promo_code %}
+                                                <div class="text-lime" style="font-size: 11px;">Промокод {{ b.promo_code.code }} (−{{ b.promo_code.discount_percent }}%)</div>
+                                            {% endif %}
                                             {% if b.cashback_earned > 0 %}
                                                 <div class="text-secondary" style="font-size: 11px;">+{{ b.cashback_earned }} BYN кэшбэк</div>
                                             {% endif %}
@@ -193,13 +228,18 @@
                                     </td>
                                     <td class="text-end">
                                         {% if b.status == 'active' %}
-                                            <form method="post" action="{% url 'club:cancel_booking' b.pk %}" class="d-inline">
-                                                {% csrf_token %}
-                                                <button type="submit" class="btn btn-outline-danger btn-sm"
-                                                        onclick="return confirm('Отменить бронь #{{ b.id }}?');">
-                                                    Отменить
-                                                </button>
-                                            </form>
+                                            <div class="d-inline-flex gap-1">
+                                                <a href="{% url 'club:booking_edit' b.pk %}" class="btn btn-outline-light btn-sm">
+                                                    Перенести
+                                                </a>
+                                                <form method="post" action="{% url 'club:cancel_booking' b.pk %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm"
+                                                            onclick="return confirm('Отменить бронь #{{ b.id }}?');">
+                                                        Отменить
+                                                    </button>
+                                                </form>
+                                            </div>
                                         {% else %}
                                             <span class="text-secondary">—</span>
                                         {% endif %}
@@ -209,6 +249,37 @@
                         </tbody>
                     </table>
                 </div>
+
+                {% if page_obj.has_other_pages %}
+                    <nav class="mt-3">
+                        <ul class="pagination pagination-sm justify-content-center mono mb-0">
+                            {% if page_obj.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link bg-dark border-secondary text-light" href="?page={{ page_obj.previous_page_number }}">
+                                        Назад
+                                    </a>
+                                </li>
+                            {% endif %}
+
+                            {% for num in page_obj.paginator.page_range %}
+                                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                                    <a class="page-link {% if page_obj.number == num %}bg-danger border-danger text-white{% else %}bg-dark border-secondary text-light{% endif %}"
+                                       href="?page={{ num }}">
+                                        {{ num }}
+                                    </a>
+                                </li>
+                            {% endfor %}
+
+                            {% if page_obj.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link bg-dark border-secondary text-light" href="?page={{ page_obj.next_page_number }}">
+                                        Вперёд
+                                    </a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                {% endif %}
             {% else %}
                 <p class="text-secondary small mb-0">
                     У вас ещё нет бронирований.

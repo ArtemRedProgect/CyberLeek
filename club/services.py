@@ -1,7 +1,22 @@
 from datetime import date, datetime
 from decimal import Decimal
+from django.db.models import Q
 from django.utils import timezone
 from .models import Booking
+
+
+def sync_expired_bookings(user=None):
+    now = timezone.localtime()
+    today = now.date()
+    current_hour = now.hour
+
+    qs = Booking.objects.filter(status='active').filter(
+        Q(date__lt=today) | Q(date=today, end_hour__lte=current_hour)
+    )
+    if user is not None and user.is_authenticated:
+        qs = qs.filter(user=user)
+
+    return qs.update(status='completed')
 
 
 def calculate_booking_cost(zone, start_hour, end_hour=None, duration=None):
@@ -20,27 +35,31 @@ def calculate_booking_cost(zone, start_hour, end_hour=None, duration=None):
     return total.quantize(Decimal('0.01'))
 
 
-def get_busy_pc_ids(booking_date, start_hour, end_hour):
-    return set(
-        Booking.objects.filter(
-            date=booking_date,
-            status='active',
-            start_hour__lt=end_hour,
-            end_hour__gt=start_hour,
-        ).values_list('computer_id', flat=True)
+def get_busy_pc_ids(booking_date, start_hour, end_hour, exclude_booking_id=None):
+    qs = Booking.objects.filter(
+        date=booking_date,
+        status='active',
+        start_hour__lt=end_hour,
+        end_hour__gt=start_hour,
     )
+    if exclude_booking_id is not None:
+        qs = qs.exclude(pk=exclude_booking_id)
+    return set(qs.values_list('computer_id', flat=True))
 
 
-def is_pc_available(computer, booking_date, start_hour, end_hour):
+def is_pc_available(computer, booking_date, start_hour, end_hour, exclude_booking_id=None):
     if not computer.is_active:
         return False
-    return not Booking.objects.filter(
+    qs = Booking.objects.filter(
         computer=computer,
         date=booking_date,
         status='active',
         start_hour__lt=end_hour,
         end_hour__gt=start_hour,
-    ).exists()
+    )
+    if exclude_booking_id is not None:
+        qs = qs.exclude(pk=exclude_booking_id)
+    return not qs.exists()
 
 
 def validate_and_apply_promo(code_str, base_price):

@@ -1,0 +1,349 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Перенос брони #{{ booking.id }} — CyberLeek 24/7{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/hall_map.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'club:profile' %}" class="text-secondary small mono text-decoration-none">&larr; Назад в личный кабинет</a>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <div class="mono small" style="color: #E11D48;">ИЗМЕНЕНИЕ ЗАЯВКИ #{{ booking.id }}</div>
+        <h1 class="h2 mb-0">Перенос игровой сессии</h1>
+    </div>
+    <div class="card px-3 py-2 mono small">
+        Ваш баланс: <span class="text-lime fw-bold">{{ profile.balance }} BYN</span>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <h4 class="mb-3">Новые параметры сессии</h4>
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-dark border-danger mono small mb-3">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <!-- Шаг 1: Выбор новой даты, времени и длительности -->
+            <form method="get" id="slotFilterForm" class="cyber-form mb-4 pb-3 border-bottom" style="border-color: #27272A !important;">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                        {{ form.date }}
+                        {% for error in form.date.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-3">
+                        <label for="{{ form.start_hour.id_for_label }}">{{ form.start_hour.label }}</label>
+                        {{ form.start_hour }}
+                        {% for error in form.start_hour.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-3">
+                        <label for="{{ form.duration.id_for_label }}">{{ form.duration.label }}</label>
+                        {{ form.duration }}
+                        {% for error in form.duration.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-outline-light mono small py-2" style="border-radius: 2px; border-color: #27272A;">
+                            Слот
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Шаг 2: Выбор ПК и подтверждение переноса -->
+            <form method="post" class="cyber-form" id="bookingEditForm">
+                {% csrf_token %}
+                <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+                <input type="hidden" name="start_hour" id="postStartHour" value="{{ selected_start_hour }}">
+                <input type="hidden" name="duration" id="postDuration" value="{{ selected_duration }}">
+
+                <div class="mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <label class="mb-0">
+                            Карта зала на <span class="text-white">{{ selected_date|date:"d.m.Y" }}</span>
+                            (<span class="text-lime">{{ selected_start_hour|stringformat:"02d" }}:00–{{ selected_end_hour|stringformat:"02d" }}:00</span>)
+                        </label>
+                        <div class="hall-legend mono">
+                            <span class="hall-legend-item"><span class="legend-dot legend-dot--free"></span> Свободен</span>
+                            <span class="hall-legend-item"><span class="legend-dot legend-dot--selected"></span> Выбран</span>
+                            <span class="hall-legend-item"><span class="legend-dot legend-dot--busy"></span> Занят</span>
+                        </div>
+                    </div>
+
+                    {% for error in form.computer.errors %}
+                        <div class="text-danger small mb-2">{{ error }}</div>
+                    {% endfor %}
+
+                    <div class="d-flex flex-column gap-3">
+                        {% for z in zones %}
+                            {% if not booking.subscription or booking.subscription.plan.zone_id == z.id %}
+                                <div class="p-3 bg-black border" style="border-color: #27272A !important; border-radius: 2px;">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2 pb-2 border-bottom" style="border-color: #27272A !important;">
+                                        <div>
+                                            <span class="text-white fw-bold">{{ z.name }}</span>
+                                            <span class="text-secondary mono small ms-2">{{ z.gpu }} · {{ z.monitor }}</span>
+                                        </div>
+                                        <div class="mono small">
+                                            <span class="text-light">{{ z.price_per_hour }}</span> /
+                                            <span class="text-lime">{{ z.night_price_per_hour }} BYN/ч</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="pc-grid">
+                                        {% for pc in z.computers.all %}
+                                            <div class="pc-radio-wrapper">
+                                                <input
+                                                    type="radio"
+                                                    class="pc-radio-input"
+                                                    name="computer"
+                                                    id="pc_{{ pc.id }}"
+                                                    value="{{ pc.id }}"
+                                                    data-zone-name="{{ z.name }}"
+                                                    data-pc-name="{{ pc.name }}{% if pc.room_name %} ({{ pc.room_name }}){% endif %}"
+                                                    data-day-price="{{ z.price_per_hour }}"
+                                                    data-night-price="{{ z.night_price_per_hour }}"
+                                                    {% if not pc.is_active or pc.id in busy_pc_ids %}disabled{% endif %}
+                                                    {% if selected_pc_id == pc.id and pc.is_active and pc.id not in busy_pc_ids %}checked{% endif %}
+                                                    required
+                                                >
+                                                <label class="pc-tile mono" for="pc_{{ pc.id }}">
+                                                    <span class="pc-tile__name">{{ pc.name }}</span>
+                                                    {% if pc.room_name %}
+                                                        <span class="pc-tile__room">{{ pc.room_name }}</span>
+                                                    {% endif %}
+                                                    <span class="pc-tile__status">
+                                                        {% if not pc.is_active %}
+                                                            ТО
+                                                        {% elif pc.id in busy_pc_ids %}
+                                                            Занят
+                                                        {% else %}
+                                                            Свободен
+                                                        {% endif %}
+                                                    </span>
+                                                </label>
+                                            </div>
+                                        {% empty %}
+                                            <div class="text-secondary mono small">В зоне нет ПК</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Расчёт разницы -->
+                <div class="p-3 bg-black border mono small text-secondary mb-3"
+                     id="diffSummaryBox"
+                     data-is-sub="{% if booking.subscription %}1{% else %}0{% endif %}"
+                     data-old-duration="{{ old_duration }}"
+                     data-old-total="{{ booking.total_price }}"
+                     data-old-cashback="{{ booking.cashback_earned }}"
+                     data-promo-percent="{% if booking.promo_code %}{{ booking.promo_code.discount_percent }}{% else %}0{% endif %}"
+                     data-cashback-percent="{{ profile.cashback_percent }}"
+                     style="border-color: #27272A !important; border-radius: 2px;">
+                    <div class="d-flex justify-content-between align-items-center text-white mb-1">
+                        <span>Новое место:</span>
+                        <span id="summaryPc" class="fw-bold">не выбрано</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center text-white mb-1">
+                        <span>Новая стоимость:</span>
+                        <span id="summaryNewCost" class="fw-bold">—</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center text-white">
+                        <span>Итог перерасчёта:</span>
+                        <span id="summaryDiff" class="text-lime fw-bold fs-6">—</span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-cyber flex-grow-1 py-2 fs-6">
+                        Подтвердить перенос
+                    </button>
+                    <a href="{% url 'club:profile' %}" class="btn btn-outline-secondary py-2 px-4 mono">
+                        Отмена
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card p-4">
+            <h4 class="mb-3">Текущая бронь #{{ booking.id }}</h4>
+            <div class="mono small">
+                <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                    <span class="text-secondary">Зона и ПК</span>
+                    <span class="text-white fw-bold">
+                        {{ booking.computer.zone.name }} · {{ booking.computer.name }}{% if booking.computer.room_name %} ({{ booking.computer.room_name }}){% endif %}
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                    <span class="text-secondary">Дата</span>
+                    <span class="text-white">{{ booking.date|date:"d.m.Y" }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                    <span class="text-secondary">Время</span>
+                    <span class="text-white">
+                        {{ booking.start_hour|stringformat:"02d" }}:00–{{ booking.end_hour|stringformat:"02d" }}:00 ({{ old_duration }} ч.)
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                    <span class="text-secondary">Способ оплаты</span>
+                    <span class="text-lime">
+                        {% if booking.subscription %}
+                            Абонемент «{{ booking.subscription.plan.name }}»
+                        {% else %}
+                            Баланс кошелька
+                        {% endif %}
+                    </span>
+                </div>
+                {% if booking.subscription %}
+                    <div class="d-flex justify-content-between py-2">
+                        <span class="text-secondary">Остаток по пакету</span>
+                        <span class="text-white">{{ booking.subscription.remaining_hours }} ч.</span>
+                    </div>
+                {% else %}
+                    {% if booking.promo_code %}
+                        <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                            <span class="text-secondary">Промокод</span>
+                            <span class="text-lime">{{ booking.promo_code.code }} (−{{ booking.promo_code.discount_percent }}%)</span>
+                        </div>
+                    {% endif %}
+                    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color: #27272A !important;">
+                        <span class="text-secondary">Оплачено</span>
+                        <span class="text-white fw-bold">{{ booking.total_price }} BYN</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2">
+                        <span class="text-secondary">Начисленный кэшбэк</span>
+                        <span class="text-white">{{ booking.cashback_earned }} BYN</span>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const slotForm = document.getElementById('slotFilterForm');
+    const startHourSelect = document.getElementById('id_start_hour');
+    const durationSelect = document.getElementById('id_duration');
+
+    function syncMaxDurationOptions() {
+        if (!startHourSelect || !durationSelect) return;
+        const currentStart = parseInt(startHourSelect.value, 10);
+        const maxHours = 24 - currentStart;
+
+        Array.from(durationSelect.options).forEach(function (opt) {
+            const val = parseInt(opt.value, 10);
+            opt.disabled = val > maxHours;
+        });
+    }
+
+    syncMaxDurationOptions();
+
+    if (slotForm) {
+        slotForm.querySelectorAll('input, select').forEach(function (el) {
+            el.addEventListener('change', function () {
+                if (!el.value) return;
+                if (el === startHourSelect) {
+                    syncMaxDurationOptions();
+                }
+                slotForm.submit();
+            });
+        });
+    }
+
+    const startHour = parseInt(document.getElementById('postStartHour').value, 10);
+    const duration = parseInt(document.getElementById('postDuration').value, 10);
+    const pcRadios = document.querySelectorAll('.pc-radio-input');
+    const summaryPc = document.getElementById('summaryPc');
+    const summaryNewCost = document.getElementById('summaryNewCost');
+    const summaryDiff = document.getElementById('summaryDiff');
+    const box = document.getElementById('diffSummaryBox');
+
+    const isSub = box.dataset.isSub === '1';
+    const oldDuration = parseInt(box.dataset.oldDuration, 10);
+    const oldTotal = parseFloat(box.dataset.oldTotal.replace(',', '.'));
+    const oldCashback = parseFloat(box.dataset.oldCashback.replace(',', '.'));
+    const promoPercent = parseFloat(box.dataset.promoPercent.replace(',', '.'));
+    const cashbackPercent = parseFloat(box.dataset.cashbackPercent || '5');
+
+    function calcCost(dayPrice, nightPrice) {
+        let total = 0;
+        for (let offset = 0; offset < duration; offset++) {
+            const h = (startHour + offset) % 24;
+            total += (h >= 23 || h < 7) ? nightPrice : dayPrice;
+        }
+        return total;
+    }
+
+    function updateDiffSummary() {
+        const selectedPc = document.querySelector('.pc-radio-input:checked');
+        if (!selectedPc) {
+            summaryPc.textContent = 'не выбрано';
+            summaryNewCost.textContent = '—';
+            summaryDiff.textContent = '—';
+            return;
+        }
+
+        summaryPc.textContent = `${selectedPc.dataset.zoneName} · ${selectedPc.dataset.pcName}`;
+
+        if (isSub) {
+            summaryNewCost.textContent = `${duration} ч. с абонемента`;
+            const hoursDiff = duration - oldDuration;
+            if (hoursDiff > 0) {
+                summaryDiff.textContent = `Спишется дополнительно ${hoursDiff} ч.`;
+            } else if (hoursDiff < 0) {
+                summaryDiff.textContent = `Вернётся на пакет ${Math.abs(hoursDiff)} ч.`;
+            } else {
+                summaryDiff.textContent = 'Без изменения часов';
+            }
+            return;
+        }
+
+        const dayPrice = parseFloat(selectedPc.dataset.dayPrice.replace(',', '.'));
+        const nightPrice = parseFloat(selectedPc.dataset.nightPrice.replace(',', '.'));
+        const rawBase = calcCost(dayPrice, nightPrice);
+        const discount = Math.round(rawBase * promoPercent) / 100;
+        const newFinal = Math.max(0, +(rawBase - discount).toFixed(2));
+        const newCashback = +(newFinal * (cashbackPercent / 100)).toFixed(2);
+
+        const oldNet = +(oldTotal - oldCashback).toFixed(2);
+        const newNet = +(newFinal - newCashback).toFixed(2);
+        const netDiff = +(newNet - oldNet).toFixed(2);
+
+        summaryNewCost.textContent = `${newFinal.toFixed(2)} BYN`;
+
+        if (netDiff > 0) {
+            summaryDiff.textContent = `Доплата ${netDiff.toFixed(2)} BYN (с учётом кэшбэка ${cashbackPercent}%)`;
+        } else if (netDiff < 0) {
+            summaryDiff.textContent = `Возврат ${Math.abs(netDiff).toFixed(2)} BYN на баланс`;
+        } else {
+            summaryDiff.textContent = 'Без доплаты (0.00 BYN)';
+        }
+    }
+
+    pcRadios.forEach(r => r.addEventListener('change', updateDiffSummary));
+    updateDiffSummary();
+});
+</script>
+{% endblock %}

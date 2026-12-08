@@ -32,6 +32,7 @@
                 </div>
             {% endif %}
 
+            <!-- Шаг 1: Выбор даты, времени и длительности -->
             <form method="get" id="slotFilterForm" class="cyber-form mb-4 pb-3 border-bottom" style="border-color: #27272A !important;">
                 <div class="row g-3 align-items-end">
                     <div class="col-md-4">
@@ -63,7 +64,8 @@
                 </div>
             </form>
 
-            <form method="post" class="cyber-form" id="bookingPostForm">
+            <!-- Шаг 2: Выбор ПК на интерактивной карте зала и оплата -->
+            <form method="post" class="cyber-form" id="bookingPostForm" data-cashback-percent="{{ profile.cashback_percent }}">
                 {% csrf_token %}
                 <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
                 <input type="hidden" name="start_hour" id="postStartHour" value="{{ selected_start_hour }}">
@@ -111,7 +113,7 @@
                                                 value="{{ pc.id }}"
                                                 data-zone-id="{{ z.id }}"
                                                 data-zone-name="{{ z.name }}"
-                                                data-pc-name="{{ pc.name }}"
+                                                data-pc-name="{{ pc.name }}{% if pc.room_name %} ({{ pc.room_name }}){% endif %}"
                                                 data-day-price="{{ z.price_per_hour }}"
                                                 data-night-price="{{ z.night_price_per_hour }}"
                                                 {% if not pc.is_active or pc.id in busy_pc_ids %}disabled{% endif %}
@@ -120,6 +122,9 @@
                                             >
                                             <label class="pc-tile mono" for="pc_{{ pc.id }}">
                                                 <span class="pc-tile__name">{{ pc.name }}</span>
+                                                {% if pc.room_name %}
+                                                    <span class="pc-tile__room">{{ pc.room_name }}</span>
+                                                {% endif %}
                                                 <span class="pc-tile__status">
                                                     {% if not pc.is_active %}
                                                         ТО
@@ -140,6 +145,7 @@
                     </div>
                 </div>
 
+                <!-- Способ оплаты -->
                 <div class="p-3 bg-black border mono small mb-3" style="border-color: #27272A !important; border-radius: 2px;">
                     <div class="text-white fw-bold mb-2">Способ оплаты:</div>
                     <div class="d-flex flex-wrap gap-4 mb-3">
@@ -213,7 +219,7 @@
                         <span id="summaryPrice" class="text-lime fw-bold fs-6">0.00 BYN</span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom" id="summaryCashbackRow" style="border-color: #27272A !important;">
-                        <span>Кэшбэк (5% после оплаты):</span>
+                        <span>Кэшбэк ({{ profile.cashback_percent }}% · ранг «{{ profile.rank_name }}»):</span>
                         <span id="summaryCashback" class="text-lime">+0.00 BYN</span>
                     </div>
                     <div>• Дневной тариф действует с <span class="text-light">07:00 до 23:00</span>, ночной — с <span class="text-lime">23:00 до 07:00</span>.</div>
@@ -258,7 +264,7 @@
                         <div class="p-2 bg-black border d-flex justify-content-between align-items-center" style="border-color: #27272A !important;">
                             <div>
                                 <span class="text-white fw-bold">{{ b.computer.zone.name }}</span>
-                                <span class="text-secondary">· {{ b.computer.name }}</span>
+                                <span class="text-secondary">· {{ b.computer.name }}{% if b.computer.room_name %} ({{ b.computer.room_name }}){% endif %}</span>
                             </div>
                             <div class="text-end">
                                 <span class="text-light">{{ b.date|date:"d.m" }}</span>
@@ -280,16 +286,37 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Автообновление карты при изменении даты, часа начала или длительности
     const slotForm = document.getElementById('slotFilterForm');
+    const startHourSelect = document.getElementById('id_start_hour');
+    const durationSelect = document.getElementById('id_duration');
+
+    function syncMaxDurationOptions() {
+        if (!startHourSelect || !durationSelect) return;
+        const currentStart = parseInt(startHourSelect.value, 10);
+        const maxHours = 24 - currentStart;
+
+        Array.from(durationSelect.options).forEach(function (opt) {
+            const val = parseInt(opt.value, 10);
+            opt.disabled = val > maxHours;
+        });
+    }
+
+    syncMaxDurationOptions();
+
     if (slotForm) {
         slotForm.querySelectorAll('input, select').forEach(function (el) {
             el.addEventListener('change', function () {
+                if (!el.value) return;
+                if (el === startHourSelect) {
+                    syncMaxDurationOptions();
+                }
                 slotForm.submit();
             });
         });
     }
 
+    const postForm = document.getElementById('bookingPostForm');
+    const cashbackPercent = parseFloat(postForm.dataset.cashbackPercent || '5');
     const startHour = parseInt(document.getElementById('postStartHour').value, 10);
     const duration = parseInt(document.getElementById('postDuration').value, 10);
     const pcRadios = document.querySelectorAll('.pc-radio-input');
@@ -355,7 +382,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const dayPrice = parseFloat(selectedPc.dataset.dayPrice.replace(',', '.'));
             const nightPrice = parseFloat(selectedPc.dataset.nightPrice.replace(',', '.'));
             const total = calcCost(dayPrice, nightPrice);
-            const cashback = total * 0.05;
+            const cashback = total * (cashbackPercent / 100);
             summaryPrice.textContent = `${total.toFixed(2)} BYN`;
             summaryCashback.textContent = `+${cashback.toFixed(2)} BYN`;
         }

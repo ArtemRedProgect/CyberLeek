@@ -10,11 +10,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from .forms import BalanceTopUpForm, BookingForm, ProfileUpdateForm, RegisterForm, ReviewForm
-from .models import Booking, Computer, News, Profile, Zone
+from .models import Booking, Computer, News, Profile, SubscriptionPlan, UserSubscription, Zone
 from .services import (
     calculate_booking_cost,
     get_busy_pc_ids,
     is_pc_available,
+    sync_expired_bookings,
     validate_and_apply_promo,
 )
 
@@ -156,13 +157,21 @@ def news_detail(request, pk):
         'news_item': news_item,
     })
 
-def _parse_slot_params(params, now):
-    if now.hour >= 23:
+
+def _parse_slot_params(params, now, fallback_date=None, fallback_hour=None, fallback_duration=None):
+    """Разбирает дату, час старта и длительность слота из GET или POST."""
+    if fallback_date is not None and fallback_hour is not None and fallback_duration is not None:
+        default_date = fallback_date
+        default_hour = fallback_hour
+        default_duration = fallback_duration
+    elif now.hour >= 23:
         default_date = now.date() + timedelta(days=1)
         default_hour = 12
+        default_duration = 2
     else:
         default_date = now.date()
         default_hour = now.hour + 1
+        default_duration = 2
 
     raw_date = (params.get('date') or '').strip()
     try:
@@ -174,7 +183,7 @@ def _parse_slot_params(params, now):
     start_hour = int(raw_hour) if raw_hour.isdigit() and 0 <= int(raw_hour) <= 23 else default_hour
 
     raw_duration = (params.get('duration') or '').strip()
-    duration = int(raw_duration) if raw_duration.isdigit() and 1 <= int(raw_duration) <= 12 else 2
+    duration = int(raw_duration) if raw_duration.isdigit() and 1 <= int(raw_duration) <= 12 else default_duration
 
     if start_hour + duration > 24:
         duration = 24 - start_hour
@@ -185,6 +194,7 @@ def _parse_slot_params(params, now):
 
 @login_required
 def booking_create(request):
+    sync_expired_bookings()
     profile, _ = Profile.objects.get_or_create(user=request.user)
     now = timezone.localtime()
 
@@ -280,10 +290,12 @@ def booking_create(request):
                 if promo_error:
                     form.add_error(None, promo_error)
                 else:
-                    cashback = (final_price * Decimal('0.05')).quantize(Decimal('0.01'))
-
                     with transaction.atomic():
                         locked_profile = Profile.objects.select_for_update().get(pk=profile.pk)
+                        cashback_percent = locked_profile.cashback_percent
+                        cashback = (final_price * Decimal(str(cashback_percent)) / Decimal('100')).quantize(
+                            Decimal('0.01')
+                        )
 
                         if not is_pc_available(computer, booking_date, start_hour, end_hour):
                             form.add_error(None, 'Пока вы оформляли заявку, этот слот уже заняли. Выберите другой ПК.')
@@ -315,7 +327,7 @@ def booking_create(request):
                                 request,
                                 f'Бронь #{booking.id} подтверждена! {computer} на {booking_date.strftime("%d.%m.%Y")} '
                                 f'({start_hour:02d}:00–{end_hour:02d}:00). Списано {final_price} BYN{promo_note}, '
-                                f'кэшбэк +{cashback} BYN.'
+                                f'кэшбэк +{cashback} BYN ({cashback_percent}%).'
                             )
                             return redirect('club:profile')
     else:
@@ -380,7 +392,212 @@ def booking_create(request):
     })
 
 @login_required
+def booking_edit(request, pk):
+    sync_expired_bookings(user=request.user)
+    booking = get_object_or_404(
+        Booking.objects.select_related('computer', 'computer__zone', 'promo_code', 'subscription__plan__zone'),
+        pk=pk,
+        user=request.user,
+    )
+
+    if booking.status != 'active':
+        messages.warning(request, 'Переносить можно только активную бронь.')
+        return redirect('club:profile')
+
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    now = timezone.localtime()
+    old_duration = booking.end_hour - booking.start_hour
+
+    if request.method == 'POST':
+        selected_date, selected_start_hour, selected_duration, selected_end_hour = _parse_slot_params(
+            request.POST,
+            now,
+            fallback_date=booking.date,
+            fallback_hour=booking.start_hour,
+            fallback_duration=old_duration,
+        )
+        selected_pc_id = int(request.POST['computer']) if request.POST.get('computer', '').isdigit() else None
+
+        form = BookingForm(request.POST, exclude_booking_id=booking.pk)
+        if form.is_valid():
+            computer = form.cleaned_data['computer']
+            booking_date = form.cleaned_data['date']
+            start_hour = form.cleaned_data['start_hour']
+            end_hour = form.cleaned_data['end_hour']
+            duration = form.cleaned_data['duration']
+
+            if booking_date < now.date() or (booking_date == now.date() and start_hour <= now.hour):
+                form.add_error(None, 'Нельзя перенести бронь на прошедшее время. Выберите более поздний слот.')
+            elif (
+                computer.id == booking.computer_id
+                and booking_date == booking.date
+                and start_hour == booking.start_hour
+                and end_hour == booking.end_hour
+            ):
+                messages.info(request, 'Параметры брони не изменились.')
+                return redirect('club:profile')
+            elif booking.subscription_id:
+                hours_diff = duration - old_duration
+                with transaction.atomic():
+                    locked_profile = Profile.objects.select_for_update().get(pk=profile.pk)
+                    locked_sub = (
+                        UserSubscription.objects
+                        .select_for_update()
+                        .select_related('plan', 'plan__zone')
+                        .get(pk=booking.subscription_id)
+                    )
+
+                    if locked_sub.plan.zone_id != computer.zone_id:
+                        form.add_error(
+                            None,
+                            f'Эта бронь оплачена абонементом для зоны «{locked_sub.plan.zone.name}», '
+                            f'перенос в зону «{computer.zone.name}» невозможен.'
+                        )
+                    elif hours_diff > 0 and locked_sub.expires_at <= timezone.now():
+                        form.add_error(None, 'Срок действия абонемента истёк — увеличить длительность нельзя.')
+                    elif hours_diff > 0 and locked_sub.remaining_hours < hours_diff:
+                        form.add_error(
+                            None,
+                            f'Недостаточно часов на абонементе для продления: нужно ещё {hours_diff} ч., '
+                            f'доступно {locked_sub.remaining_hours} ч.'
+                        )
+                    elif not is_pc_available(computer, booking_date, start_hour, end_hour, exclude_booking_id=booking.pk):
+                        form.add_error(None, 'Выбранный слот уже занят другим игроком. Выберите другой ПК или время.')
+                    else:
+                        locked_sub.remaining_hours -= hours_diff
+                        locked_sub.save(update_fields=['remaining_hours'])
+
+                        locked_profile.total_hours = max(0, locked_profile.total_hours + hours_diff)
+                        locked_profile.save(update_fields=['total_hours'])
+
+                        booking.computer = computer
+                        booking.date = booking_date
+                        booking.start_hour = start_hour
+                        booking.end_hour = end_hour
+                        booking.save(update_fields=['computer', 'date', 'start_hour', 'end_hour'])
+
+                        if hours_diff > 0:
+                            hours_note = f' Дополнительно списано {hours_diff} ч. с абонемента.'
+                        elif hours_diff < 0:
+                            hours_note = f' На абонемент возвращено {abs(hours_diff)} ч.'
+                        else:
+                            hours_note = ' Баланс часов абонемента не изменился.'
+
+                        messages.success(
+                            request,
+                            f'Бронь #{booking.id} перенесена на {booking_date.strftime("%d.%m.%Y")} '
+                            f'({start_hour:02d}:00–{end_hour:02d}:00), {computer}.{hours_note}'
+                        )
+                        return redirect('club:profile')
+            else:
+                new_base_price = calculate_booking_cost(computer.zone, start_hour, end_hour, duration=duration)
+                if booking.promo_code:
+                    percent = getattr(booking.promo_code, 'discount_percent', 0)
+                    discount_amount = (new_base_price * Decimal(str(percent)) / Decimal('100')).quantize(Decimal('0.01'))
+                    new_final_price = max(Decimal('0.00'), (new_base_price - discount_amount).quantize(Decimal('0.01')))
+                else:
+                    new_final_price = new_base_price
+
+                with transaction.atomic():
+                    locked_profile = Profile.objects.select_for_update().get(pk=profile.pk)
+                    cashback_percent = locked_profile.cashback_percent
+                    new_cashback = (new_final_price * Decimal(str(cashback_percent)) / Decimal('100')).quantize(
+                        Decimal('0.01')
+                    )
+                    old_net = booking.total_price - booking.cashback_earned
+                    new_net = new_final_price - new_cashback
+                    net_diff = (new_net - old_net).quantize(Decimal('0.01'))
+
+                    if not is_pc_available(computer, booking_date, start_hour, end_hour, exclude_booking_id=booking.pk):
+                        form.add_error(None, 'Выбранный слот уже занят другим игроком. Выберите другой ПК или время.')
+                    elif net_diff > 0 and locked_profile.balance < net_diff:
+                        shortage = (net_diff - locked_profile.balance).quantize(Decimal('0.01'))
+                        form.add_error(
+                            None,
+                            f'Недостаточно средств на балансе для доплаты: требуется {net_diff} BYN, '
+                            f'не хватает {shortage} BYN.'
+                        )
+                    else:
+                        locked_profile.balance -= net_diff
+                        locked_profile.total_hours = max(0, locked_profile.total_hours + (duration - old_duration))
+                        locked_profile.save(update_fields=['balance', 'total_hours'])
+
+                        booking.computer = computer
+                        booking.date = booking_date
+                        booking.start_hour = start_hour
+                        booking.end_hour = end_hour
+                        booking.total_price = new_final_price
+                        booking.cashback_earned = new_cashback
+                        booking.save(
+                            update_fields=['computer', 'date', 'start_hour', 'end_hour', 'total_price', 'cashback_earned']
+                        )
+
+                        if net_diff > 0:
+                            money_note = f' Доплата с учётом кэшбэка {cashback_percent}%: {net_diff} BYN.'
+                        elif net_diff < 0:
+                            money_note = f' Разница {abs(net_diff)} BYN возвращена на баланс.'
+                        else:
+                            money_note = ' Стоимость не изменилась.'
+
+                        messages.success(
+                            request,
+                            f'Бронь #{booking.id} перенесена на {booking_date.strftime("%d.%m.%Y")} '
+                            f'({start_hour:02d}:00–{end_hour:02d}:00), {computer}.{money_note}'
+                        )
+                        return redirect('club:profile')
+    else:
+        selected_date, selected_start_hour, selected_duration, selected_end_hour = _parse_slot_params(
+            request.GET,
+            now,
+            fallback_date=booking.date,
+            fallback_hour=booking.start_hour,
+            fallback_duration=old_duration,
+        )
+        busy_ids_for_init = get_busy_pc_ids(
+            selected_date, selected_start_hour, selected_end_hour, exclude_booking_id=booking.pk
+        )
+        selected_pc_id = (
+            booking.computer_id
+            if booking.computer.is_active and booking.computer_id not in busy_ids_for_init
+            else None
+        )
+
+        initial_data = {
+            'date': selected_date,
+            'start_hour': selected_start_hour,
+            'duration': selected_duration,
+        }
+        if selected_pc_id:
+            initial_data['computer'] = selected_pc_id
+
+        form = BookingForm(initial=initial_data, exclude_booking_id=booking.pk)
+
+    busy_pc_ids = get_busy_pc_ids(
+        selected_date, selected_start_hour, selected_end_hour, exclude_booking_id=booking.pk
+    )
+    zones = (
+        Zone.objects
+        .prefetch_related(Prefetch('computers', queryset=Computer.objects.order_by('id')))
+        .order_by('price_per_hour')
+    )
+
+    return render(request, 'club/booking_edit.html', {
+        'booking': booking,
+        'form': form,
+        'profile': profile,
+        'zones': zones,
+        'busy_pc_ids': busy_pc_ids,
+        'selected_date': selected_date,
+        'selected_start_hour': selected_start_hour,
+        'selected_duration': selected_duration,
+        'selected_end_hour': selected_end_hour,
+        'selected_pc_id': selected_pc_id,
+        'old_duration': old_duration,
+    })
+
+@login_required
 def profile_view(request):
+    sync_expired_bookings(user=request.user)
     profile, _ = Profile.objects.get_or_create(user=request.user)
     topup_form = BalanceTopUpForm()
     profile_form = ProfileUpdateForm(instance=profile)
@@ -404,18 +621,21 @@ def profile_view(request):
                 messages.success(request, 'Контактные данные профиля обновлены.')
                 return redirect('club:profile')
 
-    bookings = (
+    bookings_qs = (
         request.user.bookings
         .select_related('computer', 'computer__zone', 'promo_code', 'subscription__plan')
         .order_by('-date', '-start_hour')
     )
+    paginator = Paginator(bookings_qs, 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
     active_subscriptions = (
         request.user.subscriptions
         .select_related('plan', 'plan__zone')
         .filter(expires_at__gt=timezone.now(), remaining_hours__gt=0)
         .order_by('expires_at')
     )
-    total_cashback = bookings.exclude(status='cancelled').aggregate(
+    total_cashback = bookings_qs.exclude(status='cancelled').aggregate(
         total=Sum('cashback_earned')
     )['total'] or Decimal('0.00')
 
@@ -423,7 +643,8 @@ def profile_view(request):
         'profile': profile,
         'topup_form': topup_form,
         'profile_form': profile_form,
-        'bookings': bookings,
+        'page_obj': page_obj,
+        'bookings_count': bookings_qs.count(),
         'active_subscriptions': active_subscriptions,
         'total_cashback': total_cashback,
     })
@@ -431,11 +652,13 @@ def profile_view(request):
 @login_required
 @require_POST
 def cancel_booking(request, pk):
+    sync_expired_bookings(user=request.user)
     booking = get_object_or_404(Booking, pk=pk, user=request.user)
 
     if booking.status != 'active':
         messages.warning(request, 'Эту бронь уже нельзя отменить.')
         return redirect('club:profile')
+
     hours_to_return = booking.end_hour - booking.start_hour
     with transaction.atomic():
         booking.status = 'cancelled'
@@ -453,4 +676,69 @@ def cancel_booking(request, pk):
         locked_profile.save(update_fields=['balance', 'total_hours'])
 
     messages.success(request, f'Бронь #{booking.id} отменена, средства и часы возвращены.')
+    return redirect('club:profile')
+
+
+def subscription_list(request):
+    plans = (
+        SubscriptionPlan.objects
+        .select_related('zone')
+        .order_by('zone__price_per_hour', 'price')
+    )
+    zone_filter = request.GET.get('zone', '').strip()
+    selected_zone_id = int(zone_filter) if zone_filter.isdigit() else None
+    if selected_zone_id:
+        plans = plans.filter(zone_id=selected_zone_id)
+
+    all_zones = Zone.objects.only('id', 'name').order_by('price_per_hour')
+    active_subscriptions = []
+    if request.user.is_authenticated:
+        active_subscriptions = (
+            request.user.subscriptions
+            .select_related('plan', 'plan__zone')
+            .filter(expires_at__gt=timezone.now(), remaining_hours__gt=0)
+            .order_by('expires_at')
+        )
+
+    return render(request, 'club/subscription_list.html', {
+        'plans': plans,
+        'all_zones': all_zones,
+        'selected_zone_id': selected_zone_id,
+        'active_subscriptions': active_subscriptions,
+    })
+
+
+@login_required
+@require_POST
+def buy_subscription(request, pk):
+    plan = get_object_or_404(SubscriptionPlan.objects.select_related('zone'), pk=pk)
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+
+    with transaction.atomic():
+        locked_profile = Profile.objects.select_for_update().get(pk=profile.pk)
+        if locked_profile.balance < plan.price:
+            shortage = (plan.price - locked_profile.balance).quantize(Decimal('0.01'))
+            messages.error(
+                request,
+                f'Недостаточно средств для покупки «{plan.name}». '
+                f'Стоимость — {plan.price} BYN, не хватает {shortage} BYN.'
+            )
+            return redirect('club:subscription_list')
+
+        locked_profile.balance -= plan.price
+        locked_profile.save(update_fields=['balance'])
+
+        expires_at = timezone.now() + timedelta(days=plan.duration_days)
+        UserSubscription.objects.create(
+            user=request.user,
+            plan=plan,
+            remaining_hours=plan.hours,
+            expires_at=expires_at,
+        )
+
+    messages.success(
+        request,
+        f'Абонемент «{plan.name}» ({plan.hours} ч для зоны «{plan.zone.name}») успешно приобретён! '
+        f'Действует до {timezone.localtime(expires_at).strftime("%d.%m.%Y %H:%M")}.'
+    )
     return redirect('club:profile')
