@@ -19,6 +19,17 @@ from .services import (
     validate_and_apply_promo,
 )
 
+
+def _cashback_percent_for_hours(total_hours):
+    if total_hours >= 100:
+        return 15
+    if total_hours >= 50:
+        return 10
+    if total_hours >= 20:
+        return 7
+    return 5
+
+
 def register(request):
     if request.user.is_authenticated:
         return redirect('club:index')
@@ -106,6 +117,7 @@ def zone_list(request):
         'max_price': max_price,
     })
 
+
 def zone_detail(request, pk):
     zone = get_object_or_404(Zone, pk=pk)
     computers = zone.computers.all()
@@ -136,6 +148,7 @@ def zone_detail(request, pk):
         'form': form,
     })
 
+
 def news_list(request):
     news_qs = News.objects.order_by('-created_at')
     q = request.GET.get('q', '').strip()
@@ -150,6 +163,7 @@ def news_list(request):
         'page_obj': page_obj,
         'q': q,
     })
+
 
 def news_detail(request, pk):
     news_item = get_object_or_404(News, pk=pk)
@@ -391,6 +405,7 @@ def booking_create(request):
         'upcoming_bookings': upcoming_bookings,
     })
 
+
 @login_required
 def booking_edit(request, pk):
     sync_expired_bookings(user=request.user)
@@ -407,6 +422,7 @@ def booking_edit(request, pk):
     profile, _ = Profile.objects.get_or_create(user=request.user)
     now = timezone.localtime()
     old_duration = booking.end_hour - booking.start_hour
+    base_cashback_percent = _cashback_percent_for_hours(max(0, profile.total_hours - old_duration))
 
     if request.method == 'POST':
         selected_date, selected_start_hour, selected_duration, selected_end_hour = _parse_slot_params(
@@ -500,7 +516,7 @@ def booking_edit(request, pk):
 
                 with transaction.atomic():
                     locked_profile = Profile.objects.select_for_update().get(pk=profile.pk)
-                    cashback_percent = locked_profile.cashback_percent
+                    cashback_percent = _cashback_percent_for_hours(max(0, locked_profile.total_hours - old_duration))
                     new_cashback = (new_final_price * Decimal(str(cashback_percent)) / Decimal('100')).quantize(
                         Decimal('0.01')
                     )
@@ -593,7 +609,9 @@ def booking_edit(request, pk):
         'selected_end_hour': selected_end_hour,
         'selected_pc_id': selected_pc_id,
         'old_duration': old_duration,
+        'base_cashback_percent': base_cashback_percent,
     })
+
 
 @login_required
 def profile_view(request):
@@ -649,6 +667,7 @@ def profile_view(request):
         'total_cashback': total_cashback,
     })
 
+
 @login_required
 @require_POST
 def cancel_booking(request, pk):
@@ -665,8 +684,9 @@ def cancel_booking(request, pk):
         booking.save(update_fields=['status'])
         locked_profile = Profile.objects.select_for_update().get(user=request.user)
         if booking.subscription_id:
-            booking.subscription.remaining_hours = F('remaining_hours') + hours_to_return
-            booking.subscription.save(update_fields=['remaining_hours'])
+            UserSubscription.objects.filter(pk=booking.subscription_id).update(
+                remaining_hours=F('remaining_hours') + hours_to_return
+            )
         elif booking.total_price > 0:
             refund_amount = booking.total_price - booking.cashback_earned
             if refund_amount > 0:

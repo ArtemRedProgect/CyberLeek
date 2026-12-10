@@ -25,6 +25,9 @@ def calculate_booking_cost(zone, start_hour, end_hour=None, duration=None):
             return Decimal('0.00')
         duration = end_hour - start_hour if end_hour >= start_hour else (24 - start_hour) + end_hour
 
+    if duration <= 0:
+        return Decimal('0.00')
+
     total = Decimal('0.00')
     for offset in range(duration):
         hour = (start_hour + offset) % 24
@@ -36,6 +39,9 @@ def calculate_booking_cost(zone, start_hour, end_hour=None, duration=None):
 
 
 def get_busy_pc_ids(booking_date, start_hour, end_hour, exclude_booking_id=None):
+    if end_hour <= start_hour:
+        return set()
+
     qs = Booking.objects.filter(
         date=booking_date,
         status='active',
@@ -48,7 +54,7 @@ def get_busy_pc_ids(booking_date, start_hour, end_hour, exclude_booking_id=None)
 
 
 def is_pc_available(computer, booking_date, start_hour, end_hour, exclude_booking_id=None):
-    if not computer.is_active:
+    if not computer.is_active or end_hour <= start_hour:
         return False
     qs = Booking.objects.filter(
         computer=computer,

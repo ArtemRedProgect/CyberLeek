@@ -4,7 +4,7 @@
 {% block title %}CyberLeek 24/7 — Главная{% endblock %}
 
 {% block content %}
-<div class="p-4 p-md-5 mb-5" style="background: linear-gradient(90deg, #09090B 30%, rgba(9, 9, 11, 0.4) 100%), url('https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1400&q=80'); background-size: cover; background-position: center; border: 1px solid #27272A; min-height: 460px; display: flex; align-items: center;">
+<div class="p-4 p-md-5 mb-5" style="background: linear-gradient(90deg, #09090B 30%, rgba(9, 9, 11, 0.4) 100%), url('{% static 'images/background.jpg' %}'); background-size: cover; background-position: center; border: 1px solid #27272A; min-height: 460px; display: flex; align-items: center;">
     <div class="col-lg-7">
         <span class="badge bg-dark border border-secondary mono mb-3 py-2 px-3">
             <span class="dot-lime"></span>АРЕНА ОТКРЫТА 24/7
@@ -34,6 +34,9 @@
     {% for zone in zones %}
         <div class="col-md-6 col-lg-3">
             <div class="card h-100">
+                {% if zone.image %}
+                    <img src="{{ zone.image.url }}" class="zone-cover" alt="{{ zone.name }}">
+                {% endif %}
                 <div class="card-body d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h4 class="card-title mb-0">
@@ -121,11 +124,11 @@
     <div class="col-lg-6">
         <div class="row g-3">
             <div class="col-7">
-                <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQwTb2ZfYEdkMQzRq5hHCP_GT_mFHATHcjGAh_zAQrmODgOU7gwGu2ckF6q&s=10"
+                <img src="{% static 'images/half1.jpg' %}"
                      class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Игровой зал CyberLeek">
             </div>
             <div class="col-5">
-                <img src="https://avatars.mds.yandex.net/get-altay/20928768/2a000001a12035209b7a5ddb6c5c9ce73e77/L_height"
+                <img src="{% static 'images/hall1.jpg' %}"
                      class="img-fluid w-100" style="height: 290px; object-fit: cover; border: 1px solid #27272A;" alt="Буткемп комната CyberLeek">
             </div>
         </div>
@@ -140,6 +143,9 @@
     {% for item in latest_news %}
         <div class="col-md-4">
             <div class="card h-100">
+                {% if item.image %}
+                    <img src="{{ item.image.url }}" class="zone-cover" alt="{{ item.title }}">
+                {% endif %}
                 <div class="card-body">
                     <div class="mono small mb-1" style="color: #E11D48;">{{ item.created_at|date:"d.m.Y" }}</div>
                     <h5 class="card-title">

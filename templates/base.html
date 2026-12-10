@@ -78,19 +78,31 @@
         }
         .cyber-form input[type="text"],
         .cyber-form input[type="password"],
-        .cyber-form input[type="email"] {
+        .cyber-form input[type="email"],
+        .cyber-form input[type="number"],
+        .cyber-form select,
+        .cyber-form textarea {
             width: 100%;
-            height: 44px;
             background-color: #09090B;
             border: 1px solid #27272A;
             color: #FAFAFA;
-            padding: 0 12px;
+            padding: 8px 12px;
         }
-        .cyber-form input:focus {
+        .cyber-form input[type="text"],
+        .cyber-form input[type="password"],
+        .cyber-form input[type="email"],
+        .cyber-form input[type="number"],
+        .cyber-form select {
+            height: 44px;
+        }
+        .cyber-form input:focus,
+        .cyber-form select:focus,
+        .cyber-form textarea:focus {
             outline: none;
             border-color: #E11D48;
         }
-        .help-checklist, .help-checklist ul {
+        .help-checklist, .help-checklist ul, .helptext {
+            display: block;
             list-style: none;
             padding-left: 0;
             margin: 6px 0 0 0;
@@ -99,6 +111,26 @@
         }
         .help-checklist li {
             margin-bottom: 2px;
+        }
+        .errorlist {
+            list-style: none;
+            padding: 8px 12px;
+            margin: 6px 0 0 0;
+            background-color: rgba(225, 29, 72, 0.14);
+            border: 1px solid rgba(225, 29, 72, 0.6);
+            border-radius: 2px;
+            color: #FDA4AF;
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .errorlist li + li {
+            margin-top: 4px;
+        }
+        .zone-cover {
+            width: 100%;
+            height: 170px;
+            object-fit: cover;
+            border-bottom: 1px solid #27272A;
         }
     </style>
     {% block extra_css %}{% endblock %}

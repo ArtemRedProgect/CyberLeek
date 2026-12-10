@@ -35,7 +35,6 @@
                 </div>
             {% endif %}
 
-            <!-- Шаг 1: Выбор новой даты, времени и длительности -->
             <form method="get" id="slotFilterForm" class="cyber-form mb-4 pb-3 border-bottom" style="border-color: #27272A !important;">
                 <div class="row g-3 align-items-end">
                     <div class="col-md-4">
@@ -67,7 +66,6 @@
                 </div>
             </form>
 
-            <!-- Шаг 2: Выбор ПК и подтверждение переноса -->
             <form method="post" class="cyber-form" id="bookingEditForm">
                 {% csrf_token %}
                 <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
@@ -149,7 +147,6 @@
                     </div>
                 </div>
 
-                <!-- Расчёт разницы -->
                 <div class="p-3 bg-black border mono small text-secondary mb-3"
                      id="diffSummaryBox"
                      data-is-sub="{% if booking.subscription %}1{% else %}0{% endif %}"
@@ -157,7 +154,7 @@
                      data-old-total="{{ booking.total_price }}"
                      data-old-cashback="{{ booking.cashback_earned }}"
                      data-promo-percent="{% if booking.promo_code %}{{ booking.promo_code.discount_percent }}{% else %}0{% endif %}"
-                     data-cashback-percent="{{ profile.cashback_percent }}"
+                     data-cashback-percent="{{ base_cashback_percent|default:profile.cashback_percent }}"
                      style="border-color: #27272A !important; border-radius: 2px;">
                     <div class="d-flex justify-content-between align-items-center text-white mb-1">
                         <span>Новое место:</span>
@@ -256,6 +253,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const val = parseInt(opt.value, 10);
             opt.disabled = val > maxHours;
         });
+
+        if (parseInt(durationSelect.value, 10) > maxHours) {
+            durationSelect.value = String(maxHours);
+        }
     }
 
     syncMaxDurationOptions();

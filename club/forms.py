@@ -25,7 +25,7 @@ class RegisterForm(UserCreationForm):
         user.email = self.cleaned_data['email']
         if commit:
             user.save()
-            user.profile.phone = self.cleaned_data.get('phone', '')
+            user.profile.phone = self.cleaned_data.get('phone', '').strip()
             user.profile.save()
         return user
 
@@ -93,6 +93,9 @@ class ProfileUpdateForm(forms.ModelForm):
         model = Profile
         fields = ('phone',)
 
+    def clean_phone(self):
+        return self.cleaned_data.get('phone', '').strip()
+
 
 class BookingForm(forms.Form):
     HOUR_CHOICES = [(h, f'{h:02d}:00') for h in range(24)]
@@ -146,9 +149,9 @@ class BookingForm(forms.Form):
         if booking_date < today:
             raise forms.ValidationError('Нельзя забронировать компьютер на прошедшую дату.')
 
-        if booking_date == today and start_hour < now.hour:
+        if booking_date == today and start_hour <= now.hour:
             raise forms.ValidationError(
-                f'Время {start_hour:02d}:00 на сегодня уже прошло. Выберите текущий или более поздний час.'
+                f'Время {start_hour:02d}:00 на сегодня уже прошло или уже идёт. Выберите более поздний час.'
             )
 
         end_hour = start_hour + duration

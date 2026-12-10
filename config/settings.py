@@ -100,15 +100,11 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
-# Internationalization
-# https://docs.djangoproject.com/en/5.2/topics/i18n/
 LANGUAGE_CODE = 'ru-ru'
 TIME_ZONE = 'Europe/Minsk'
 USE_I18N = True
 USE_TZ = True
 
-# 4. Настраиваем пути для CSS/JS (static) и загружаемых картинок (media):
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
@@ -117,7 +113,6 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# 5. Настройки перенаправлений при входе/выходе и вывод писем сброса пароля в консоль:
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'club:index'
 LOGOUT_REDIRECT_URL = 'club:index'
